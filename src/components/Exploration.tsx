@@ -1,0 +1,3430 @@
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { Player, EnemyType, MapTile, MapId, Hero, HeroClass, TownNPC, NPCMovementType, NPCSpriteType } from '../types';
+import { MAPS, TILE_SIZE, ENEMY_TEMPLATES } from '../constants';
+import { generateTextures } from '../utils/textures';
+import { MinimapOverlay } from './MinimapOverlay';
+import { TOWN_CONFIGS, TOWNS_CONFIG, getTownBuildingAt, getTownBuildingByDoorstep, getTownBuildingByInterior } from '../data/townData';
+import { getCompanionForestDialogue } from '../utils/dialogueAdapter';
+import { useGameState } from '../context/GameStateContext';
+import { getBossMapSpriteCanvas } from '../utils/bossMapSprites';
+import { drawOverworldTile } from '../utils/overworldTerrain';
+
+type ExplorationProps = {
+  mapId: MapId;
+  player: Player;
+  enemies: { id: string; name: string; x: number; y: number; emoji: string; type: EnemyType }[];
+  artifacts: { id: string; x: number; y: number; emoji: string }[];
+  onMove: (dx: number, dy: number) => void;
+  onInteract: (facingDir: FacingDir) => void;
+  onInteractNpc?: (npc: TownNPC) => void;
+  onEquipWeapon: (wType: string) => void;
+  isMenuOpen?: boolean;
+  onToggleMenu?: () => void;
+  isCutsceneActive?: boolean;
+};
+
+// Facing directions: 0 = Down, 1 = Up, 2 = Left, 3 = Right
+type FacingDir = 0 | 1 | 2 | 3;
+
+interface TrailNode {
+  x: number;
+  y: number;
+  dir: FacingDir;
+}
+
+export interface DynamicNPC {
+  id: string;
+  name: string;
+  role: string;
+  dialogue: string[];
+  spriteType: NPCSpriteType;
+  movementType: NPCMovementType;
+  facingDir: FacingDir;
+  x: number;
+  y: number;
+  visualX: number;
+  visualY: number;
+  startX: number;
+  startY: number;
+  targetX: number;
+  targetY: number;
+  isMoving: boolean;
+  moveStartTime: number;
+  moveDuration: number;
+  nextActionTime: number;
+  patrolDir: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  patrolRange: number;
+  hero?: Hero;
+  heroIndex?: number;
+}
+
+export const Exploration: React.FC<ExplorationProps> = ({ 
+  mapId, 
+  player, 
+  enemies, 
+  artifacts, 
+  onMove, 
+  onInteract, 
+  onInteractNpc,
+  onEquipWeapon,
+  isMenuOpen = false,
+  onToggleMenu,
+  isCutsceneActive = false,
+}) => {
+  const { canMove } = useGameState();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textures = useMemo(() => generateTextures(TILE_SIZE), []);
+
+  // Mode 7 / 3D tilt option: enabled by default on OVERWORLD
+  const [isTilted, setIsTilted] = useState(mapId === 'OVERWORLD');
+  const [facingDirState, setFacingDirState] = useState<FacingDir>(0);
+
+  // Keep tilt synced with OVERWORLD
+  useEffect(() => {
+    if (mapId === 'OVERWORLD') {
+      setIsTilted(true);
+    } else {
+      setIsTilted(false);
+    }
+  }, [mapId]);
+
+  // Use only player-created party
+  const partyHeroes = useMemo<Hero[]>(() => {
+    return player.party || [];
+  }, [player.party]);
+
+  // Movement State Machine with dynamic cadence based on party class evolution
+  // STEP_DURATION: standard is 210ms per tile.
+  // When classes evolve (Cavaleiro, Ninja, Mestre, Mago Superior), movement is 2x faster (105ms per tile)!
+  const isPartyEvolved = Boolean(
+    player.storyFlags?.class_promoted ||
+    player.storyFlags?.cidadela_desafios_defeated ||
+    player.storyFlags?.boss_desafio_defeated ||
+    (partyHeroes && partyHeroes.length > 0 && partyHeroes.some(h =>
+      ['Cavaleiro', 'Ninja', 'Mestre', 'Mago Branco Superior', 'Mago Negro Superior', 'Mago Vermelho Superior'].includes(h.heroClass)
+    ))
+  );
+  const STEP_DURATION = isPartyEvolved ? 105 : 210;
+  
+  const isMovingRef = useRef(false);
+  const stepStartTimeRef = useRef(0);
+  const moveDirectionRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
+  const stepStartPosRef = useRef<{ x: number; y: number }>({ x: player.x, y: player.y });
+  const stepTargetPosRef = useRef<{ x: number; y: number }>({ x: player.x, y: player.y });
+  const leaderDirRef = useRef<FacingDir>(0);
+
+  // Trail history for 4-member caterpillar followers
+  const trailRef = useRef<TrailNode[]>([
+    { x: player.x, y: player.y, dir: 0 },
+    { x: player.x, y: player.y, dir: 0 },
+    { x: player.x, y: player.y, dir: 0 },
+    { x: player.x, y: player.y, dir: 0 },
+  ]);
+
+  // Current interpolated visual positions for camera and rendering
+  const visualPositionsRef = useRef<Array<{ x: number; y: number; dir: FacingDir }>>([
+    { x: player.x, y: player.y, dir: 0 },
+    { x: player.x, y: player.y, dir: 0 },
+    { x: player.x, y: player.y, dir: 0 },
+    { x: player.x, y: player.y, dir: 0 },
+  ]);
+
+  // Track active held directional keys
+  const heldKeysRef = useRef<Set<string>>(new Set());
+
+  // Refs for instantaneous 60fps checks without tearing down the render loop
+  const isMenuOpenRef = useRef(isMenuOpen);
+  isMenuOpenRef.current = isMenuOpen;
+  const isCutsceneActiveRef = useRef(isCutsceneActive);
+  isCutsceneActiveRef.current = isCutsceneActive;
+  const canMoveRef = useRef(canMove);
+  canMoveRef.current = canMove;
+  const lastMapIdRef = useRef(mapId);
+
+  // Dynamic NPCs State
+  const npcsRef = useRef<DynamicNPC[]>([]);
+
+  // Initialize or re-sync dynamic NPCs on map change
+  useEffect(() => {
+    if (mapId === 'FOREST_PROLOGUE') {
+      const reserve = player.reserveParty && player.reserveParty.length >= 4 ? player.reserveParty : player.party;
+      const comp1 = reserve[1];
+      const comp2 = reserve[2];
+      const comp3 = reserve[3];
+
+      const leaderName = player.party[0]?.name || 'Lider';
+
+      const forestNpcs: DynamicNPC[] = [];
+      if (comp1 && !player.party.some(h => h.id === comp1.id)) {
+        forestNpcs.push({
+          id: 'forest_companion_1',
+          name: comp1.name,
+          role: comp1.heroClass || 'Arcanista',
+          dialogue: [getCompanionForestDialogue(comp1, leaderName)],
+          spriteType: 'CITIZEN',
+          movementType: 'TURN_ONLY',
+          facingDir: 0,
+          x: 4,
+          y: 16,
+          visualX: 4,
+          visualY: 16,
+          startX: 4,
+          startY: 16,
+          targetX: 4,
+          targetY: 16,
+          isMoving: false,
+          moveStartTime: 0,
+          moveDuration: 420,
+          nextActionTime: performance.now() + 1500,
+          patrolDir: 1,
+          minX: 4,
+          maxX: 4,
+          minY: 16,
+          maxY: 16,
+          patrolRange: 0,
+          hero: comp1,
+          heroIndex: 1
+        });
+      }
+
+      if (comp2 && !player.party.some(h => h.id === comp2.id)) {
+        forestNpcs.push({
+          id: 'forest_companion_2',
+          name: comp2.name,
+          role: comp2.heroClass || 'Arqueiro',
+          dialogue: [getCompanionForestDialogue(comp2, leaderName)],
+          spriteType: 'CITIZEN',
+          movementType: 'TURN_ONLY',
+          facingDir: 2,
+          x: 19,
+          y: 12,
+          visualX: 19,
+          visualY: 12,
+          startX: 19,
+          startY: 12,
+          targetX: 19,
+          targetY: 12,
+          isMoving: false,
+          moveStartTime: 0,
+          moveDuration: 420,
+          nextActionTime: performance.now() + 1500,
+          patrolDir: 1,
+          minX: 19,
+          maxX: 19,
+          minY: 12,
+          maxY: 12,
+          patrolRange: 0,
+          hero: comp2,
+          heroIndex: 2
+        });
+      }
+
+      if (comp3 && !player.party.some(h => h.id === comp3.id)) {
+        forestNpcs.push({
+          id: 'forest_companion_3',
+          name: comp3.name,
+          role: comp3.heroClass || 'Alquimista',
+          dialogue: [getCompanionForestDialogue(comp3, leaderName)],
+          spriteType: 'CITIZEN',
+          movementType: 'TURN_ONLY',
+          facingDir: 3,
+          x: 5,
+          y: 6,
+          visualX: 5,
+          visualY: 6,
+          startX: 5,
+          startY: 6,
+          targetX: 5,
+          targetY: 6,
+          isMoving: false,
+          moveStartTime: 0,
+          moveDuration: 420,
+          nextActionTime: performance.now() + 1500,
+          patrolDir: 1,
+          minX: 5,
+          maxX: 5,
+          minY: 6,
+          maxY: 6,
+          patrolRange: 0,
+          hero: comp3,
+          heroIndex: 3
+        });
+      }
+      npcsRef.current = forestNpcs;
+      return;
+    }
+
+    const rawNpcs = TOWN_CONFIGS[mapId]?.npcs || [];
+    npcsRef.current = rawNpcs.map((n) => {
+      const pRange = n.patrolRange ?? 2;
+      const minX = n.minX !== undefined ? n.minX : Math.max(1, n.x - pRange);
+      const maxX = n.maxX !== undefined ? n.maxX : n.x + pRange;
+      const minY = n.minY !== undefined ? n.minY : Math.max(1, n.y - pRange);
+      const maxY = n.maxY !== undefined ? n.maxY : n.y + pRange;
+      const initDir: FacingDir = (n.facingDir ?? 0) as FacingDir;
+
+      return {
+        id: n.id,
+        name: n.name,
+        role: n.role,
+        dialogue: n.dialogue,
+        spriteType: n.spriteType || 'CITIZEN',
+        movementType: n.movementType || 'STATIONARY',
+        facingDir: initDir,
+        x: n.x,
+        y: n.y,
+        visualX: n.x,
+        visualY: n.y,
+        startX: n.x,
+        startY: n.y,
+        targetX: n.x,
+        targetY: n.y,
+        isMoving: false,
+        moveStartTime: 0,
+        moveDuration: 420,
+        nextActionTime: performance.now() + 800 + Math.random() * 2200,
+        patrolDir: Math.random() > 0.5 ? 1 : -1,
+        minX,
+        maxX,
+        minY,
+        maxY,
+        patrolRange: pRange,
+      };
+    });
+  }, [mapId, player.party.length, player.reserveParty]);
+
+  // Re-sync if map changes or genuine teleport occurs (> 1 tile away and stationary)
+  useEffect(() => {
+    const mapChanged = mapId !== lastMapIdRef.current;
+    if (mapChanged) {
+      lastMapIdRef.current = mapId;
+    }
+
+    const currentLeader = trailRef.current[0];
+    const distX = Math.abs(player.x - currentLeader.x);
+    const distY = Math.abs(player.y - currentLeader.y);
+    const dist = Math.max(distX, distY);
+
+    // Only re-sync trail if the map actually changed or if a genuine teleport occurred (> 1 tile away and not in an active step)
+    if (mapChanged || (dist > 1 && !isMovingRef.current)) {
+      isMovingRef.current = false;
+      stepStartPosRef.current = { x: player.x, y: player.y };
+      stepTargetPosRef.current = { x: player.x, y: player.y };
+      trailRef.current = [
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+      ];
+      visualPositionsRef.current = [
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
+      ];
+    }
+  }, [player.x, player.y, mapId]);
+
+  // Immediately clear held keys when dialog, cutscene, menu opens, or movement is locked
+  useEffect(() => {
+    if (isMenuOpen || isCutsceneActive || !canMove) {
+      heldKeysRef.current.clear();
+    }
+  }, [isMenuOpen, isCutsceneActive, canMove]);
+
+  // Input event listeners
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // If menu, dialogue, cutscene, modal is open or movement locked, completely lock exploration inputs
+      if (isMenuOpenRef.current || isCutsceneActiveRef.current || !canMoveRef.current) {
+        heldKeysRef.current.clear();
+        return;
+      }
+
+      // Menu toggle
+      if (e.key === 'm' || e.key === 'M' || e.key === 'Tab') {
+        if (onToggleMenu) {
+          e.preventDefault();
+          onToggleMenu();
+          return;
+        }
+      }
+
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E' || e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        
+        // Turn NPC to face player if interacting directly with them
+        const curDir = leaderDirRef.current;
+        const dx = curDir === 3 ? 1 : curDir === 2 ? -1 : 0;
+        const dy = curDir === 0 ? 1 : curDir === 1 ? -1 : 0;
+        const facingX = player.x + dx;
+        const facingY = player.y + dy;
+
+        const targetNpc = npcsRef.current.find(n => 
+          (n.x === facingX && n.y === facingY) || 
+          (n.isMoving && n.targetX === facingX && n.targetY === facingY) ||
+          (Math.round(n.visualX) === facingX && Math.round(n.visualY) === facingY)
+        );
+        if (targetNpc) {
+          // Face the player
+          targetNpc.facingDir = curDir === 0 ? 1 : curDir === 1 ? 0 : curDir === 2 ? 3 : 2;
+          if (onInteractNpc) {
+            onInteractNpc(targetNpc);
+            return;
+          }
+        }
+
+        onInteract(leaderDirRef.current);
+        return;
+      }
+
+      if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        heldKeysRef.current.add(e.key.toLowerCase());
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        heldKeysRef.current.delete(e.key.toLowerCase());
+      }
+    };
+
+    const handleBlur = () => {
+      heldKeysRef.current.clear();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, [onToggleMenu, onInteract, onInteractNpc, player.x, player.y, isMenuOpen, isCutsceneActive]);
+
+  // Helper to determine facing direction from delta
+  const getDirFromDelta = (dx: number, dy: number, currentDir: FacingDir): FacingDir => {
+    if (dy > 0) return 0; // Down
+    if (dy < 0) return 1; // Up
+    if (dx < 0) return 2; // Left
+    if (dx > 0) return 3; // Right
+    return currentDir;
+  };
+
+  // Check if a tile can be stepped into by player
+  const isTileWalkable = (x: number, y: number): boolean => {
+    const currentMap = MAPS[mapId];
+    if (!currentMap || y < 0 || y >= currentMap.length || x < 0 || x >= currentMap[0].length) return false;
+    const tile = currentMap[y][x];
+
+    if (mapId.startsWith('INTERIOR_')) {
+      if (tile === 'W' || tile === 'T' || tile === 'I' || tile === 'B' || tile === 'H' || tile === 'E') {
+        return false;
+      }
+      // Check dynamic NPC blocking
+      if (npcsRef.current.some(n => (n.isMoving ? (n.targetX === x && n.targetY === y) : (n.x === x && n.y === y)))) {
+        return false;
+      }
+      return true;
+    }
+
+    // In Town: Allow stepping directly onto the front door tile of an establishment ONLY when moving from doorstep into door
+    if (mapId.startsWith('TOWN_')) {
+      const curY = trailRef.current[0].y;
+      const curX = trailRef.current[0].x;
+      const targetBldg = getTownBuildingAt(mapId, x, y);
+      if (targetBldg && targetBldg.doorstepX === x && targetBldg.doorstepY === curY && curX === x && y === targetBldg.maxY) {
+        return true;
+      }
+    }
+
+    // Solid obstacles: M (Mountain), ~ (Water), W (Wall), L (Lantern), P/E/I/H (Building walls and roofs)
+    // Note: chests 'X' are traversable and NOT walls!
+    // Note: 'G' (flowerbed / grama com flor) is fully walkable!
+    if (tile === 'M' || tile === '~' || tile === 'W' || tile === 'P' || tile === 'E' || tile === 'I' || tile === 'H' || tile === 'L' || (mapId === 'FOREST_PROLOGUE' && tile === 'T')) {
+      return false;
+    }
+    if (enemies.some(e => e.x === x && e.y === y)) {
+      return false;
+    }
+    // Check dynamic NPC blocking
+    if (npcsRef.current.some(n => (n.isMoving ? (n.targetX === x && n.targetY === y) : (n.x === x && n.y === y)))) {
+      return false;
+    }
+    return true;
+  };
+
+  // Check if a tile can be stepped into by an NPC
+  const isTileWalkableForNPC = (x: number, y: number, npcId: string): boolean => {
+    const currentMap = MAPS[mapId];
+    if (!currentMap || y < 0 || y >= currentMap.length || x < 0 || x >= currentMap[0].length) return false;
+    const tile = currentMap[y][x];
+
+    if (mapId.startsWith('INTERIOR_')) {
+      if (tile === 'W' || tile === 'T' || tile === 'I' || tile === 'B' || tile === 'H' || tile === 'E' || tile === '<') {
+        return false;
+      }
+    } else {
+      if (tile === 'M' || tile === '~' || tile === 'W' || tile === 'P' || tile === 'E' || tile === 'I' || tile === 'H' || tile === '<' || tile === '>' || tile === 'L' || tile === 'G' || (mapId === 'FOREST_PROLOGUE' && tile === 'T')) {
+        return false;
+      }
+    }
+
+    // Do not walk on top of player
+    if (player.x === x && player.y === y) return false;
+    if (trailRef.current.some(t => t.x === x && t.y === y)) return false;
+
+    // Do not walk on top of another NPC
+    if (npcsRef.current.some(n => n.id !== npcId && ((n.isMoving && n.targetX === x && n.targetY === y) || (n.x === x && n.y === y)))) {
+      return false;
+    }
+
+    return true;
+  };
+
+  // Detect interactable directly in front of player for HUD prompt
+  const adjacentInteractable = useMemo(() => {
+    const currentMap = MAPS[mapId];
+    if (!currentMap) return null;
+    const facing = facingDirState;
+    const dx = facing === 3 ? 1 : facing === 2 ? -1 : 0;
+    const dy = facing === 0 ? 1 : facing === 1 ? -1 : 0;
+    const facingX = player.x + dx;
+    const facingY = player.y + dy;
+
+    if (facingY < 0 || facingY >= currentMap.length || facingX < 0 || facingX >= currentMap[0].length) {
+      return null;
+    }
+
+    // Dynamic NPC check directly in front
+    const npcInFront = npcsRef.current.find(n => 
+      (n.x === facingX && n.y === facingY) || 
+      (n.isMoving && n.targetX === facingX && n.targetY === facingY) ||
+      (Math.round(n.visualX) === facingX && Math.round(n.visualY) === facingY)
+    );
+    if (npcInFront) {
+      return { label: `CONVERSAR COM ${npcInFront.name.toUpperCase()}`, icon: '💬' };
+    }
+
+    // Living Enemy/Boss check directly in front
+    if (!mapId.startsWith('TOWN_') && !mapId.startsWith('INTERIOR_')) {
+      const e = enemies.find(en => en.x === facingX && en.y === facingY);
+      if (e) {
+        return { label: `DESAFIAR: ${e.name ? e.name.toUpperCase() : 'CHEFE'}`, icon: '⚔' };
+      }
+    }
+
+    // Standing directly on a treasure chest
+    const standingTile = currentMap[player.y]?.[player.x];
+    if (standingTile === 'X') {
+      const chestKey = `${mapId}_${player.x}_${player.y}`;
+      const isOpened = player.openedChests?.includes(chestKey);
+      return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+    }
+
+    const t = currentMap[facingY][facingX];
+
+    if (mapId === 'FOREST_PROLOGUE') {
+      if (t === '<' || (facingY <= 1 && (facingX === 10 || facingX === 11))) {
+        return { label: 'SAIR DA FLORESTA', icon: '🌲' };
+      }
+      if (t === 'X') {
+        const chestKey = `${mapId}_${facingX}_${facingY}`;
+        const isOpened = player.openedChests?.includes(chestKey);
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      }
+      return null;
+    }
+
+    if (mapId.startsWith('INTERIOR_')) {
+      const cfg = TOWNS_CONFIG[mapId];
+      const shopkeeper = cfg?.npcs[0];
+      const isFacingClerkDesk = shopkeeper && (
+        (facingX === shopkeeper.x && facingY === shopkeeper.y) ||
+        (t === 'T' && Math.abs(facingX - shopkeeper.x) <= 3 && Math.abs(facingY - shopkeeper.y) <= 2)
+      );
+
+      if (isFacingClerkDesk && shopkeeper) {
+        if (mapId.includes('_SHOP')) return { label: 'FALAR COM BALCONISTA - LOJA DE ITENS', icon: '✨' };
+        if (mapId.includes('_TOOLSMITH')) return { label: 'FALAR COM FERREIRO - FORJA DE EQUIPAMENTOS', icon: '🗡' };
+        if (mapId.includes('_INN')) return { label: 'FALAR COM ESTALAJADEIRO - POUSADA', icon: '🛏' };
+        if (mapId.includes('_HOUSE')) return { label: `CONVERSAR COM ${shopkeeper.name.toUpperCase()}`, icon: '💬' };
+      }
+
+      if (t === '<') {
+        return { label: 'SAIR PARA A CIDADE', icon: '🚪' };
+      }
+      if (t === 'T') return { label: 'EXAMINAR MESA DE TRABALHO', icon: '📜' };
+      if (t === 'E') return { label: 'EXAMINAR EQUIPAMENTO DA FORJA', icon: '🗡' };
+      if (t === 'I') return { label: 'EXAMINAR CAMA', icon: '🛏' };
+      if (t === 'B') return { label: 'EXAMINAR ESTANTE DE LIVROS', icon: '📖' };
+      if (t === 'H') return { label: 'EXAMINAR LAREIRA', icon: '🔥' };
+      if (t === 'X') {
+        const chestKey = `${mapId}_${facingX}_${facingY}`;
+        const isOpened = player.openedChests?.includes(chestKey);
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      }
+      return null;
+    }
+
+    if (mapId.startsWith('TOWN_')) {
+      // In Town: Show entry prompt ONLY when standing at doorstep and facing the exact entrance door
+      const bldg = getTownBuildingAt(mapId, facingX, facingY);
+      if (bldg && player.x === bldg.doorstepX && player.y === bldg.doorstepY && facingX === bldg.doorstepX && facingY === bldg.maxY) {
+        return { label: `ENTRAR: ${bldg.name.toUpperCase()}`, icon: '🚪' };
+      }
+      if (t === '<') return { label: 'SAIR PARA O MAPA MUNDI', icon: '🚪' };
+      if (t === 'X') {
+        const chestKey = `${mapId}_${facingX}_${facingY}`;
+        const isOpened = player.openedChests?.includes(chestKey);
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      }
+      return null;
+    }
+
+    if (mapId.startsWith('DUNGEON_')) {
+      if (t === '>') return { label: 'DESCER ESCADAS', icon: '🪜' };
+      if (t === '<') {
+        if (mapId.endsWith('_1')) return { label: 'SAIR DA MASMORRA', icon: '🚪' };
+        return { label: 'SUBIR ESCADAS', icon: '🪜' };
+      }
+      if (t === 'X') {
+        const chestKey = `${mapId}_${facingX}_${facingY}`;
+        const isOpened = player.openedChests?.includes(chestKey);
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      }
+      return null;
+    }
+
+    if (mapId === 'OVERWORLD') {
+      if (t === 'C') {
+        const distCornelia = Math.abs(facingX - 36) + Math.abs(facingY - 84);
+        const distPravoca = Math.abs(facingX - 110) + Math.abs(facingY - 76);
+        const distGaia = Math.abs(facingX - 96) + Math.abs(facingY - 24);
+        if (distCornelia <= distPravoca && distCornelia <= distGaia) {
+          return { label: 'ENTRAR NO REINO DE CORNELIA', icon: '🏰' };
+        } else if (distPravoca <= distGaia) {
+          return { label: 'ENTRAR NO PORTO DE PRAVOCA', icon: '⚓' };
+        } else {
+          return { label: 'ENTRAR NA ALDEIA DE GAIA', icon: '🏔' };
+        }
+      }
+      if (t === 'P') return { label: 'ENTRAR NO PORTO DE PRAVOCA', icon: '⚓' };
+      if (t === 'G') return { label: 'ENTRAR NA ALDEIA DE GAIA', icon: '🏔' };
+      if (t === '0') return { label: 'ENTRAR NA CAVERNA DO PRELUDIO', icon: '⛰' };
+      if (t === '6') return { label: 'ENTRAR NA CIDADELA DOS DESAFIOS', icon: '🏛' };
+      if (t === '1') return { label: 'ENTRAR NO SANTUARIO DA TERRA', icon: '🌿' };
+      if (t === '2') return { label: 'ENTRAR NO MONTE GULG', icon: '🌋' };
+      if (t === '3') return { label: 'ENTRAR NO SANTUARIO SUBMERSO', icon: '🌊' };
+      if (t === '4') return { label: 'ENTRAR NA TORRE DA MIRAGEM', icon: '⚡' };
+      if (t === '5') return { label: 'ENTRAR NO TEMPLO DO CAOS', icon: '👁' };
+      if (t === 'X') {
+        const chestKey = `${mapId}_${facingX}_${facingY}`;
+        const isOpened = player.openedChests?.includes(chestKey);
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      }
+      return null;
+    }
+
+    if (mapId === 'TOWN_PRAVOCA' && facingX === 8 && facingY === 7) {
+      return { label: 'FALAR COM CAPITAO DRAKE - NAVIO', icon: '⚓' };
+    }
+
+    if (t === 'X') {
+      const chestKey = `${mapId}_${facingX}_${facingY}`;
+      const isOpened = player.openedChests?.includes(chestKey);
+      return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+    }
+
+    return null;
+  }, [mapId, player.x, player.y, player.party.length, enemies, player.openedChests, facingDirState]);
+
+  // Attempt to initiate a fixed-cadence step
+  const tryStartStep = (dx: number, dy: number) => {
+    if (isMovingRef.current || isMenuOpenRef.current || isCutsceneActiveRef.current || !canMoveRef.current) return;
+
+    const currentX = trailRef.current[0].x;
+    const currentY = trailRef.current[0].y;
+    const targetX = currentX + dx;
+    const targetY = currentY + dy;
+
+    // Always update facing direction even if blocked by obstacle/wall/NPC
+    const newDir = getDirFromDelta(dx, dy, leaderDirRef.current);
+    leaderDirRef.current = newDir;
+    trailRef.current[0].dir = newDir;
+    setFacingDirState(newDir);
+
+    // Check collision
+    if (!isTileWalkable(targetX, targetY)) {
+      return;
+    }
+
+    // Begin step transition
+    isMovingRef.current = true;
+    stepStartTimeRef.current = performance.now();
+    moveDirectionRef.current = { dx, dy };
+    stepStartPosRef.current = { x: currentX, y: currentY };
+    stepTargetPosRef.current = { x: targetX, y: targetY };
+  };
+
+  // Resolve which direction key is currently held
+  const getActiveDirection = (): { dx: number; dy: number } | null => {
+    const keys = heldKeysRef.current;
+    if (keys.has('w') || keys.has('arrowup')) return { dx: 0, dy: -1 };
+    if (keys.has('s') || keys.has('arrowdown')) return { dx: 0, dy: 1 };
+    if (keys.has('a') || keys.has('arrowleft')) return { dx: -1, dy: 0 };
+    if (keys.has('d') || keys.has('arrowright')) return { dx: 1, dy: 0 };
+    return null;
+  };
+
+  // Main Render and Animation Loop
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    const currentMap = MAPS[mapId];
+    const isInterior = mapId.startsWith('INTERIOR_');
+    const mapW = currentMap[0].length;
+    const mapH = currentMap.length;
+
+    // ZOOM level: 1.3x default, auto-fit interior maps so they fill full canvas screen
+    let ZOOM = 1.3;
+    if (isInterior) {
+      const fitZoomX = 1280 / (mapW * TILE_SIZE);
+      const fitZoomY = 720 / (mapH * TILE_SIZE);
+      ZOOM = Math.max(fitZoomX, fitZoomY);
+    }
+    const effectiveTile = TILE_SIZE * ZOOM;
+    const viewW = 1280 / effectiveTile;
+    const viewH = 720 / effectiveTile;
+
+    const render = (timestamp: number) => {
+      // 1. STEP STATE MACHINE UPDATE
+      if (isMovingRef.current) {
+        const elapsed = timestamp - stepStartTimeRef.current;
+        let progress = Math.min(1, elapsed / STEP_DURATION);
+
+        // Interpolate Leader (index 0)
+        const start = stepStartPosRef.current;
+        const target = stepTargetPosRef.current;
+        visualPositionsRef.current[0] = {
+          x: start.x + (target.x - start.x) * progress,
+          y: start.y + (target.y - start.y) * progress,
+          dir: leaderDirRef.current
+        };
+
+        // Interpolate Followers 1, 2, 3
+        // Each follower moves from trail[i] towards trail[i - 1]
+        for (let i = 1; i < 4; i++) {
+          const fromNode = trailRef.current[i];
+          const toNode = trailRef.current[i - 1];
+          const followDx = toNode.x - fromNode.x;
+          const followDy = toNode.y - fromNode.y;
+          const followerDir = getDirFromDelta(followDx, followDy, fromNode.dir);
+
+          visualPositionsRef.current[i] = {
+            x: fromNode.x + followDx * progress,
+            y: fromNode.y + followDy * progress,
+            dir: followerDir
+          };
+        }
+
+        // Check step completion
+        if (progress >= 1) {
+          isMovingRef.current = false;
+
+          // Commit destination to trail
+          const finalLeaderPos = {
+            x: stepTargetPosRef.current.x,
+            y: stepTargetPosRef.current.y,
+            dir: leaderDirRef.current
+          };
+
+          const newTrail: TrailNode[] = [finalLeaderPos];
+          for (let i = 0; i < 3; i++) {
+            newTrail.push({ ...trailRef.current[i] });
+          }
+          trailRef.current = newTrail;
+
+          // Snap visual positions to exact tiles
+          for (let i = 0; i < 4; i++) {
+            visualPositionsRef.current[i] = { ...trailRef.current[i] };
+          }
+
+          // Trigger game step callback
+          const { dx, dy } = moveDirectionRef.current;
+          onMove(dx, dy);
+
+          // If a direction is STILL held AND not locked by menu/cutscene, seamlessly chain the next step
+          if (!isMenuOpenRef.current && !isCutsceneActiveRef.current) {
+            const nextDir = getActiveDirection();
+            if (nextDir) {
+              tryStartStep(nextDir.dx, nextDir.dy);
+            }
+          }
+        }
+      } else {
+        // When stationary, check if direction key is held only when not locked
+        if (!isMenuOpenRef.current && !isCutsceneActiveRef.current) {
+          const nextDir = getActiveDirection();
+          if (nextDir) {
+            tryStartStep(nextDir.dx, nextDir.dy);
+          }
+        }
+      }
+
+      // Update Dynamic NPCs (Movement & AI Wander/Patrol)
+      if (!isMenuOpenRef.current && !isCutsceneActiveRef.current) {
+        const now = timestamp;
+        npcsRef.current.forEach(npc => {
+          if (npc.isMoving) {
+            const elapsed = now - npc.moveStartTime;
+            const progress = Math.min(1, elapsed / npc.moveDuration);
+            // Smooth easing
+            const ease = progress < 0.5 ? 2 * progress * progress : -1 + (4 - 2 * progress) * progress;
+            npc.visualX = npc.startX + (npc.targetX - npc.startX) * ease;
+            npc.visualY = npc.startY + (npc.targetY - npc.startY) * ease;
+            if (progress >= 1) {
+              npc.isMoving = false;
+              npc.x = npc.targetX;
+              npc.y = npc.targetY;
+              npc.visualX = npc.targetX;
+              npc.visualY = npc.targetY;
+              npc.nextActionTime = now + 1500 + Math.random() * 2500;
+            }
+          } else if (now >= npc.nextActionTime) {
+            if (npc.movementType === 'TURN_ONLY') {
+              const dirs: FacingDir[] = [0, 1, 2, 3];
+              const otherDirs = dirs.filter(d => d !== npc.facingDir);
+              npc.facingDir = otherDirs[Math.floor(Math.random() * otherDirs.length)];
+              npc.nextActionTime = now + 2000 + Math.random() * 3000;
+            } else if (npc.movementType === 'WALK_HORIZONTAL') {
+              let targetX = npc.x + npc.patrolDir;
+              if (targetX > npc.maxX || targetX < npc.minX || !isTileWalkableForNPC(targetX, npc.y, npc.id)) {
+                npc.patrolDir *= -1;
+                targetX = npc.x + npc.patrolDir;
+              }
+              if (targetX >= npc.minX && targetX <= npc.maxX && isTileWalkableForNPC(targetX, npc.y, npc.id)) {
+                npc.isMoving = true;
+                npc.startX = npc.x;
+                npc.startY = npc.y;
+                npc.targetX = targetX;
+                npc.targetY = npc.y;
+                npc.facingDir = npc.patrolDir > 0 ? 3 : 2;
+                npc.moveStartTime = now;
+                npc.moveDuration = 450;
+              } else {
+                npc.nextActionTime = now + 1500 + Math.random() * 2000;
+              }
+            } else if (npc.movementType === 'WALK_VERTICAL') {
+              let targetY = npc.y + npc.patrolDir;
+              if (targetY > npc.maxY || targetY < npc.minY || !isTileWalkableForNPC(npc.x, targetY, npc.id)) {
+                npc.patrolDir *= -1;
+                targetY = npc.y + npc.patrolDir;
+              }
+              if (targetY >= npc.minY && targetY <= npc.maxY && isTileWalkableForNPC(npc.x, targetY, npc.id)) {
+                npc.isMoving = true;
+                npc.startX = npc.x;
+                npc.startY = npc.y;
+                npc.targetX = npc.x;
+                npc.targetY = targetY;
+                npc.facingDir = npc.patrolDir > 0 ? 0 : 1;
+                npc.moveStartTime = now;
+                npc.moveDuration = 450;
+              } else {
+                npc.nextActionTime = now + 1500 + Math.random() * 2000;
+              }
+            } else if (npc.movementType === 'ROAM_FREE') {
+              const possibleDirs: { dx: number; dy: number; dir: FacingDir }[] = [
+                { dx: 0, dy: 1, dir: 0 },
+                { dx: 0, dy: -1, dir: 1 },
+                { dx: -1, dy: 0, dir: 2 },
+                { dx: 1, dy: 0, dir: 3 },
+              ];
+              possibleDirs.sort(() => Math.random() - 0.5);
+              let started = false;
+              for (const pd of possibleDirs) {
+                const nx = npc.x + pd.dx;
+                const ny = npc.y + pd.dy;
+                if (
+                  nx >= npc.minX && nx <= npc.maxX &&
+                  ny >= npc.minY && ny <= npc.maxY &&
+                  isTileWalkableForNPC(nx, ny, npc.id)
+                ) {
+                  npc.isMoving = true;
+                  npc.startX = npc.x;
+                  npc.startY = npc.y;
+                  npc.targetX = nx;
+                  npc.targetY = ny;
+                  npc.facingDir = pd.dir;
+                  npc.moveStartTime = now;
+                  npc.moveDuration = 450;
+                  started = true;
+                  break;
+                }
+              }
+              if (!started) {
+                npc.facingDir = Math.floor(Math.random() * 4) as FacingDir;
+                npc.nextActionTime = now + 1500 + Math.random() * 2000;
+              }
+            }
+          }
+        });
+      }
+
+      // 2. CAMERA CALCULATION (Centered on Leader or centered on small interior map)
+      const leaderVisual = visualPositionsRef.current[0];
+      let cameraX: number;
+      let cameraY: number;
+
+      if (mapW <= viewW) {
+        cameraX = (mapW - viewW) / 2;
+      } else {
+        cameraX = Math.max(0, Math.min(mapW - viewW, leaderVisual.x - viewW / 2 + 0.5));
+      }
+
+      if (mapH <= viewH) {
+        cameraY = (mapH - viewH) / 2;
+      } else {
+        cameraY = Math.max(0, Math.min(mapH - viewH, leaderVisual.y - viewH / 2 + 0.5));
+      }
+
+      // 3. DRAW CANVAS
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.scale(ZOOM, ZOOM);
+
+      // Draw Map Ground Tiles
+      const startX = Math.floor(cameraX);
+      const startY = Math.floor(cameraY);
+      const offsetX = (cameraX - startX) * TILE_SIZE;
+      const offsetY = (cameraY - startY) * TILE_SIZE;
+
+      for (let y = -1; y <= viewH + 2; y++) {
+        for (let x = -1; x <= viewW + 2; x++) {
+          const mapX = startX + x;
+          const mapY = startY + y;
+
+          let tile: string | MapTile = isInterior ? 'W' : 'M';
+          if (mapY >= 0 && mapY < currentMap.length && mapX >= 0 && mapX < currentMap[0].length) {
+            tile = currentMap[mapY][mapX];
+          }
+
+          const drawX = x * TILE_SIZE - offsetX;
+          const drawY = y * TILE_SIZE - offsetY;
+
+          // Detect active dungeon theme for distinct floor and wall rendering
+          const dungeonTheme = mapId.startsWith('DUNGEON_PRELUDIO')
+            ? 'PRELUDIO'
+            : mapId.startsWith('DUNGEON_DESAFIO')
+            ? 'DESAFIO'
+            : mapId.startsWith('DUNGEON_TERRA')
+            ? 'TERRA'
+            : mapId.startsWith('DUNGEON_FOGO')
+            ? 'FOGO'
+            : mapId.startsWith('DUNGEON_AGUA')
+            ? 'AGUA'
+            : mapId.startsWith('DUNGEON_AR')
+            ? 'AR'
+            : mapId.startsWith('DUNGEON_FINAL')
+            ? 'FINAL'
+            : null;
+
+          let texture = dungeonTheme === 'PRELUDIO'
+            ? textures.floorPreludio
+            : dungeonTheme === 'DESAFIO'
+            ? textures.floorDesafio
+            : dungeonTheme === 'TERRA'
+            ? textures.floorTerra
+            : dungeonTheme === 'FOGO'
+            ? textures.floorFogo
+            : dungeonTheme === 'AGUA'
+            ? textures.floorAgua
+            : dungeonTheme === 'AR'
+            ? textures.floorAr
+            : dungeonTheme === 'FINAL'
+            ? textures.floorFinal
+            : mapId.startsWith('INTERIOR_')
+            ? (
+                mapId.includes('_TOOLSMITH')
+                  ? (textures.interiorStoneFloor || textures.interiorWoodFloor)
+                  : mapId.includes('PRAVOCA')
+                  ? (textures.interiorFloorPravoca || textures.interiorWoodFloor)
+                  : mapId.includes('GAIA')
+                  ? (textures.interiorFloorGaia || textures.interiorWoodFloor)
+                  : textures.interiorWoodFloor
+              )
+            : mapId.startsWith('TOWN_')
+            ? (
+                mapId === 'TOWN_PRAVOCA'
+                  ? (textures.cobblePravoca || textures.cobble)
+                  : mapId === 'TOWN_GAIA'
+                  ? (textures.cobbleGaia || textures.cobble)
+                  : textures.cobble
+              )
+            : textures.grass;
+
+          const floorTexture = texture;
+          let drawFloorUnderneath = false;
+          let custom2x2FountainQuad: { frame: HTMLCanvasElement; sx: number; sy: number } | null = null;
+          const waterFrameIdx = Math.floor((timestamp / 110) % textures.waterFrames.length);
+          const currentWaterFrame = textures.waterFrames[waterFrameIdx] || textures.water;
+
+          if (mapId.startsWith('INTERIOR_')) {
+            if (tile === 'W') {
+              const isUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === 'W';
+              const isDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === 'W';
+              const isLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === 'W';
+              const isRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === 'W';
+              const isInner = mapX > 0 && mapX < currentMap[0].length - 1 && mapY > 0 && mapY < currentMap.length - 1;
+              const isPillar = isInner && !isLeft && !isRight && !isDown;
+              const hasFloorBelow = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] !== 'W';
+              const isSconce = hasFloorBelow && mapX % 5 === 2;
+
+              if (isPillar) {
+                drawFloorUnderneath = true;
+                texture = mapId.includes('PRAVOCA')
+                  ? (textures.interiorPillarPravoca || textures.interiorWallPravoca || textures.interiorWall)
+                  : mapId.includes('GAIA')
+                  ? (textures.interiorPillarGaia || textures.interiorWallGaia || textures.interiorWall)
+                  : (textures.interiorPillarCornelia || textures.interiorWall);
+              } else if (isSconce) {
+                texture = mapId.includes('PRAVOCA')
+                  ? (textures.interiorWallPravocaSconce || textures.interiorWallPravoca || textures.interiorWall)
+                  : mapId.includes('GAIA')
+                  ? (textures.interiorWallGaiaSconce || textures.interiorWallGaia || textures.interiorWall)
+                  : (textures.interiorWallSconce || textures.interiorWall);
+              } else {
+                texture = mapId.includes('PRAVOCA')
+                  ? (textures.interiorWallPravoca || textures.interiorWall)
+                  : mapId.includes('GAIA')
+                  ? (textures.interiorWallGaia || textures.interiorWall)
+                  : textures.interiorWall;
+              }
+            } else if (tile === 'T') {
+              drawFloorUnderneath = true;
+              // Connected Counters (horizontal, vertical, L-corners) and 2x2 Tables
+              const isUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === 'T';
+              const isDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === 'T';
+              const isLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === 'T';
+              const isRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === 'T';
+              const isUpLeft = mapY > 0 && mapX > 0 && currentMap[mapY - 1]?.[mapX - 1] === 'T';
+              const isUpRight = mapY > 0 && mapX < currentMap[0].length - 1 && currentMap[mapY - 1]?.[mapX + 1] === 'T';
+              const isDownLeft = mapY < currentMap.length - 1 && mapX > 0 && currentMap[mapY + 1]?.[mapX - 1] === 'T';
+              const isDownRight = mapY < currentMap.length - 1 && mapX < currentMap[0].length - 1 && currentMap[mapY + 1]?.[mapX + 1] === 'T';
+
+              if (isDown && isRight && isDownRight && !isUp && !isLeft) {
+                texture = textures.tableTL;
+              } else if (isDown && isLeft && isDownLeft && !isUp && !isRight) {
+                texture = textures.tableTR;
+              } else if (isUp && isRight && isUpRight && !isDown && !isLeft) {
+                texture = textures.tableBL;
+              } else if (isUp && isLeft && isUpLeft && !isDown && !isRight) {
+                texture = textures.tableBR;
+              } else if (isUp && isRight && !isDown && !isLeft) {
+                texture = textures.counterCornerBL || textures.counterL;
+              } else if (isUp && isLeft && !isDown && !isRight) {
+                texture = textures.counterCornerBR || textures.counterR;
+              } else if (isDown && !isUp && !isLeft && !isRight) {
+                texture = textures.counterTop || textures.interiorCounter;
+              } else if (isUp && isDown && !isLeft && !isRight) {
+                texture = textures.counterMidV || textures.interiorCounter;
+              } else if (!isLeft && isRight) {
+                texture = textures.counterL;
+              } else if (isLeft && isRight) {
+                texture = textures.counterM;
+              } else if (isLeft && !isRight) {
+                texture = textures.counterR;
+              } else {
+                texture = textures.interiorCounter;
+              }
+            } else if (tile === 'I') {
+              drawFloorUnderneath = true;
+              // Connected Beds (2x2 King Bed, 1x2 Vertical Bed)
+              const isUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === 'I';
+              const isDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === 'I';
+              const isLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === 'I';
+              const isRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === 'I';
+
+              if (!isUp && !isLeft && (isDown || isRight)) {
+                texture = textures.bedTL;
+              } else if (!isUp && !isRight && (isDown || isLeft)) {
+                texture = textures.bedTR;
+              } else if (!isDown && !isLeft && (isUp || isRight)) {
+                texture = textures.bedBL;
+              } else if (!isDown && !isRight && (isUp || isLeft)) {
+                texture = textures.bedBR;
+              } else if (!isUp && isDown) {
+                texture = textures.bedTop;
+              } else if (!isDown && isUp) {
+                texture = textures.bedBottom;
+              } else {
+                texture = textures.interiorBed;
+              }
+            } else if (tile === 'B') {
+              drawFloorUnderneath = true;
+              // Connected Bookshelves
+              const isLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === 'B';
+              const isRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === 'B';
+              if (!isLeft && isRight) {
+                texture = textures.bookshelfL;
+              } else if (isLeft && isRight) {
+                texture = textures.bookshelfM;
+              } else if (isLeft && !isRight) {
+                texture = textures.bookshelfR;
+              } else {
+                texture = textures.interiorBookshelf;
+              }
+            } else if (tile === 'H') {
+              drawFloorUnderneath = true;
+              // Connected Grand Fireplace (Spanning multiple tiles)
+              const isLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === 'H';
+              const isRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === 'H';
+              if (!isLeft && isRight) {
+                texture = textures.fireplaceL;
+              } else if (isLeft && !isRight) {
+                texture = textures.fireplaceR;
+              } else if (isLeft && isRight) {
+                const isFarther = mapX > 1 && currentMap[mapY]?.[mapX - 2] === 'H';
+                texture = isFarther ? textures.fireplaceMR : textures.fireplaceML;
+              } else {
+                texture = textures.interiorFireplace;
+              }
+            } else if (tile === 'E') {
+              drawFloorUnderneath = true;
+              // Connected Interior Forge Stations
+              const isLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === 'E';
+              const isRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === 'E';
+              if (!isLeft) {
+                texture = textures.interiorForgeFurnace;
+              } else if (isLeft && isRight) {
+                texture = textures.interiorForgeAnvil;
+              } else if (!isRight) {
+                texture = textures.interiorForgeRacks;
+              } else {
+                texture = textures.interiorForge;
+              }
+            } else if (tile === '<') {
+              drawFloorUnderneath = true;
+              texture = textures.interiorDoormat;
+            } else if (tile === 'N') {
+              drawFloorUnderneath = true;
+              texture = mapId.includes('PRAVOCA')
+                ? (textures.carpetPravoca || textures.interiorFloorPravoca || textures.interiorWoodFloor)
+                : mapId.includes('GAIA')
+                ? (textures.carpetGaia || textures.interiorFloorGaia || textures.interiorWoodFloor)
+                : (textures.carpetCornelia || textures.interiorWoodFloor);
+            } else if (tile === 'X') {
+              drawFloorUnderneath = true;
+              const chestKey = `${mapId}_${mapX}_${mapY}`;
+              const isOpened = player.openedChests?.includes(chestKey);
+              texture = isOpened ? textures.chestOpen : textures.chest;
+            }
+          } else if (dungeonTheme) {
+            // DISTINCT THEMATIC TILES FOR EACH ELEMENTAL DUNGEON
+            if (tile === 'M' || tile === 'W') {
+              const hasFloorBelow = mapY < currentMap.length - 1 && (
+                currentMap[mapY + 1]?.[mapX] === '.' || 
+                currentMap[mapY + 1]?.[mapX] === 'X' || 
+                currentMap[mapY + 1]?.[mapX] === '<' || 
+                currentMap[mapY + 1]?.[mapX] === '>' || 
+                currentMap[mapY + 1]?.[mapX] === '@' ||
+                currentMap[mapY + 1]?.[mapX] === 'B' ||
+                currentMap[mapY + 1]?.[mapX] === '~'
+              );
+
+              if (dungeonTheme === 'PRELUDIO') {
+                if (tile === 'W') {
+                  texture = textures.pillarPreludio || textures.wallPreludio;
+                } else {
+                  const isTorchSpot = hasFloorBelow && ((mapX % 4 === 2) || (mapX === 10) || (mapX === 2 && mapY === 2));
+                  const torchFrames = textures.wallPreludioTorchFrames || [textures.wallPreludioTorch || textures.wallPreludio];
+                  const torchIdx = Math.floor((timestamp / 140 + mapX * 2) % torchFrames.length);
+                  const isMossSpot = (mapX * 5 + mapY * 11) % 7 === 0;
+                  texture = isTorchSpot
+                    ? torchFrames[torchIdx]
+                    : isMossSpot
+                    ? (textures.wallPreludioMoss || textures.wallPreludio)
+                    : textures.wallPreludio;
+                }
+              } else if (dungeonTheme === 'DESAFIO') {
+                const isBannerSpot = hasFloorBelow && ((mapX % 5 === 2) || (mapX === 11));
+                texture = isBannerSpot ? (textures.wallDesafioBanner || textures.wallDesafio) : textures.wallDesafio;
+              } else if (dungeonTheme === 'TERRA') {
+                if (tile === 'W') {
+                  texture = textures.pillarTerra || textures.wallTerra;
+                } else {
+                  const isCrystalSpot = (mapX * 7 + mapY * 13) % 8 === 0;
+                  texture = isCrystalSpot ? (textures.wallTerraCrystal || textures.wallTerra) : textures.wallTerra;
+                }
+              } else if (dungeonTheme === 'FOGO') {
+                if (tile === 'W') {
+                  texture = textures.pillarFogo || textures.wallFogo;
+                } else {
+                  const isFissureSpot = (mapX * 5 + mapY * 11) % 7 === 0;
+                  texture = isFissureSpot ? (textures.wallFogoFissure || textures.wallFogo) : textures.wallFogo;
+                }
+              } else if (dungeonTheme === 'AGUA') {
+                if (tile === 'W') {
+                  texture = textures.pillarAgua || textures.wallAgua;
+                } else {
+                  const isCoralSpot = (mapX * 3 + mapY * 7) % 8 === 0;
+                  texture = isCoralSpot ? (textures.wallAguaCoral || textures.wallAgua) : textures.wallAgua;
+                }
+              } else if (dungeonTheme === 'AR') {
+                const isGlyphSpot = (mapX * 3 + mapY * 5) % 8 === 0;
+                texture = isGlyphSpot ? (textures.wallArGlyph || textures.wallAr) : textures.wallAr;
+              } else {
+                const isSkullSpot = hasFloorBelow && ((mapX % 5 === 2) || (mapX === 11));
+                texture = isSkullSpot ? (textures.wallFinalSkull || textures.wallFinal) : textures.wallFinal;
+              }
+            } else if (tile === '~') {
+              texture = dungeonTheme === 'FOGO'
+                ? (textures.lavaFrames?.[Math.floor((timestamp / 170) % textures.lavaFrames.length)] || textures.lavaFloor)
+                : dungeonTheme === 'AGUA'
+                ? (textures.waterDeepFrames?.[Math.floor((timestamp / 190) % textures.waterDeepFrames.length)] || textures.waterDeep)
+                : dungeonTheme === 'AR'
+                ? textures.cloudsFloor
+                : dungeonTheme === 'FINAL'
+                ? textures.voidFloor
+                : currentWaterFrame;
+            } else if (tile === 'B') {
+              const isWaterLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === '~';
+              const isWaterRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === '~';
+              const isWaterUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === '~';
+              const isWaterDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === '~';
+              const isBUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === 'B';
+              const isBDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === 'B';
+              const isV = (isWaterLeft || isWaterRight)
+                ? true
+                : (isWaterUp || isWaterDown)
+                ? false
+                : (isBUp || isBDown);
+              if (dungeonTheme === 'FOGO') {
+                texture = isV ? (textures.bridgeFogoV || textures.bridgeV) : (textures.bridgeFogoH || textures.bridgeH);
+              } else if (dungeonTheme === 'AGUA') {
+                texture = isV ? (textures.bridgeAguaV || textures.bridgeV) : (textures.bridgeAguaH || textures.bridgeH);
+              } else {
+                texture = isV ? textures.bridgeV : textures.bridgeH;
+              }
+            } else if (tile === '@') {
+              texture = dungeonTheme === 'PRELUDIO'
+                ? textures.bossAltarPreludio
+                : dungeonTheme === 'DESAFIO'
+                ? textures.bossAltarDesafio
+                : dungeonTheme === 'TERRA'
+                ? textures.bossAltarTerra
+                : dungeonTheme === 'FOGO'
+                ? textures.bossAltarFogo
+                : dungeonTheme === 'AGUA'
+                ? textures.bossAltarAgua
+                : dungeonTheme === 'AR'
+                ? textures.bossAltarAr
+                : textures.bossAltarFinal;
+            } else if (tile === '<') {
+              texture = textures.stairsUp;
+            } else if (tile === '>') {
+              texture = textures.stairsDown;
+            } else if (tile === 'X') {
+              ctx.drawImage(texture, drawX, drawY);
+              const chestKey = `${mapId}_${mapX}_${mapY}`;
+              const isOpened = player.openedChests?.includes(chestKey);
+              texture = isOpened ? textures.chestOpen : textures.chest;
+            }
+          } else {
+            const isTownMap = mapId.startsWith('TOWN_');
+            const isCorneliaFountain = mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 3 && mapY <= 4;
+
+            if (tile === '~') {
+              if (isCorneliaFountain) {
+                drawFloorUnderneath = true;
+                const f2x2 = textures.fountain2x2Frames;
+                if (f2x2 && f2x2.length > 0) {
+                  const frame = f2x2[Math.floor((timestamp / 130) % f2x2.length)];
+                  custom2x2FountainQuad = {
+                    frame,
+                    sx: (mapX - 16) * TILE_SIZE,
+                    sy: (mapY - 3) * TILE_SIZE,
+                  };
+                } else {
+                  const fountainFrames = textures.fountainFrames || [textures.fountain];
+                  texture = fountainFrames[Math.floor((timestamp / 130) % fountainFrames.length)];
+                }
+              } else {
+                texture = currentWaterFrame;
+              }
+            } else if (tile === 'M' || tile === 'W') {
+              if (isTownMap) {
+                const isWallTile = (t?: string) => t === 'M' || t === 'W';
+                const isWallLeft = mapX > 0 && isWallTile(currentMap[mapY]?.[mapX - 1]);
+                const isWallRight = mapX < currentMap[0].length - 1 && isWallTile(currentMap[mapY]?.[mapX + 1]);
+                const isInnerTown = mapX > 0 && mapX < currentMap[0].length - 1 && mapY > 0 && mapY < currentMap.length - 1;
+                const isPillar = isInnerTown && !isWallLeft && !isWallRight;
+
+                if (isPillar) {
+                  drawFloorUnderneath = true;
+                  texture = mapId === 'TOWN_PRAVOCA'
+                    ? (textures.townPillarPravoca || textures.townWallPravoca || textures.wallStone)
+                    : mapId === 'TOWN_GAIA'
+                    ? (textures.townPillarGaia || textures.townWallGaia || textures.wallStone)
+                    : (textures.townPillarCornelia || textures.wallStone);
+                } else {
+                  texture = mapId === 'TOWN_PRAVOCA'
+                    ? (textures.townWallPravoca || textures.wallStone)
+                    : mapId === 'TOWN_GAIA'
+                    ? (textures.townWallGaia || textures.wallStone)
+                    : textures.wallStone;
+                }
+              } else if (tile === 'W') {
+                texture = mapId === 'FOREST_PROLOGUE' ? textures.forest : textures.mountain;
+              } else {
+                texture = textures.mountain;
+              }
+            } else if (tile === 'G') {
+              texture = isTownMap && mapId === 'TOWN_GAIA'
+                ? (textures.flowerbedGaia || textures.flowerbed)
+                : textures.flowerbed;
+            } else if (tile === 'L') {
+              if (isTownMap) drawFloorUnderneath = true;
+              texture = textures.lantern;
+            } else if (tile === 'T') {
+              if (isTownMap) {
+                drawFloorUnderneath = true;
+                texture = mapId === 'TOWN_GAIA'
+                  ? (textures.townTreeGaia || textures.townTree || textures.forest)
+                  : (textures.townTree || textures.forest);
+              } else {
+                texture = textures.forest;
+              }
+            } else if (tile === 'D') {
+              texture = textures.desert;
+            } else if (tile === 'S') {
+              texture = textures.marsh;
+            } else if (tile === 'B') {
+              const isWaterLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === '~';
+              const isWaterRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === '~';
+              const isWaterUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === '~';
+              const isWaterDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === '~';
+              const isBUp = mapY > 0 && currentMap[mapY - 1]?.[mapX] === 'B';
+              const isBDown = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === 'B';
+              const isV = (isWaterLeft || isWaterRight)
+                ? true
+                : (isWaterUp || isWaterDown)
+                ? false
+                : (isBUp || isBDown);
+              if (isTownMap) {
+                ctx.drawImage(currentWaterFrame, drawX, drawY);
+                texture = isV ? (textures.townBridgeV || textures.bridgeV) : (textures.townBridgeH || textures.bridgeH);
+              } else {
+                texture = isV ? textures.bridgeV : textures.bridgeH;
+              }
+            } else if (tile === 'C') {
+              texture = textures.town;
+            } else if (tile === 'H' || tile === 'P' || tile === 'E' || tile === 'I') {
+              if (isTownMap) {
+                drawFloorUnderneath = true;
+                const bldg = getTownBuildingAt(mapId, mapX, mapY);
+                const bTile = tile;
+                if (bldg) {
+                  const isTop = mapY === bldg.minY;
+                  const isBottom = mapY === bldg.maxY;
+                  const isMiddle = !isTop && !isBottom;
+                  const isLeft = mapX === bldg.minX;
+                  const isRight = mapX === bldg.maxX;
+                  const isDoor = mapX === bldg.doorstepX && isBottom;
+                  const isRoofCenter = mapX === bldg.doorstepX && isTop;
+
+                  if (bTile === 'H') {
+                    if (isTop) {
+                      if (isLeft) texture = textures.houseRoofL;
+                      else if (isRight) texture = textures.houseRoofR;
+                      else if (isRoofCenter) texture = textures.houseDormer;
+                      else texture = textures.houseRoofM;
+                    } else if (isMiddle) {
+                      if (isLeft) texture = textures.houseWallL;
+                      else if (isRight) texture = textures.houseWallR;
+                      else texture = textures.houseWallM;
+                    } else {
+                      if (isDoor) texture = textures.houseDoor;
+                      else if (isLeft) texture = textures.houseWallL;
+                      else if (isRight) texture = textures.houseWallR;
+                      else texture = textures.houseWallM;
+                    }
+                  } else if (bTile === 'P') {
+                    if (isTop) {
+                      if (isLeft) texture = textures.shopRoofL;
+                      else if (isRight) texture = textures.shopRoofR;
+                      else texture = textures.shopRoofM;
+                    } else if (isMiddle) {
+                      if (isLeft) texture = textures.shopWallL;
+                      else if (isRight) texture = textures.shopWallR;
+                      else texture = textures.shopDisplay;
+                    } else {
+                      if (isDoor) texture = textures.shopDoor;
+                      else if (isLeft) texture = textures.shopWallL;
+                      else if (isRight) texture = textures.shopWallR;
+                      else texture = textures.shopWallM;
+                    }
+                  } else if (bTile === 'E') {
+                    if (isTop) {
+                      if (isLeft) texture = textures.forgeRoofL;
+                      else if (isRight) texture = textures.forgeRoofR;
+                      else if (isRoofCenter) texture = textures.forgeChimney;
+                      else texture = textures.forgeRoofM;
+                    } else if (isMiddle) {
+                      if (isLeft) texture = textures.forgeWallL;
+                      else if (isRight) texture = textures.forgeWallR;
+                      else texture = textures.forgeWallM;
+                    } else {
+                      if (isDoor) texture = textures.forgeDoor;
+                      else if (isLeft) texture = textures.forgeWallL;
+                      else if (isRight) texture = textures.forgeWallR;
+                      else texture = textures.forgeWallM;
+                    }
+                  } else if (bTile === 'I') {
+                    if (isTop) {
+                      if (isLeft) texture = textures.innRoofL;
+                      else if (isRight) texture = textures.innRoofR;
+                      else if (isRoofCenter) texture = textures.innBalcony;
+                      else texture = textures.innRoofM;
+                    } else if (isMiddle) {
+                      if (isLeft) texture = textures.innWallL;
+                      else if (isRight) texture = textures.innWallR;
+                      else texture = textures.innWallM;
+                    } else {
+                      if (isDoor) texture = textures.innDoor;
+                      else if (isLeft) texture = textures.innWallL;
+                      else if (isRight) texture = textures.innWallR;
+                      else texture = textures.innWallM;
+                    }
+                  }
+                } else {
+                  if (tile === 'H') texture = textures.house;
+                  else if (tile === 'P') texture = textures.itemShop;
+                  else if (tile === 'E') texture = textures.toolsmith;
+                  else if (tile === 'I') texture = textures.inn;
+                }
+              } else {
+                if (tile === 'H') texture = textures.house;
+                else if (tile === 'P') texture = textures.itemShop;
+                else if (tile === 'E') texture = textures.toolsmith;
+                else if (tile === 'I') texture = textures.inn;
+              }
+            } else if (tile === 'N') {
+              texture = isTownMap ? floorTexture : textures.grass;
+            } else if (tile === '0') {
+              texture = textures.dungeonPreludio;
+            } else if (tile === '6') {
+              texture = textures.dungeonDesafio;
+            } else if (tile === '1') {
+              texture = textures.dungeonTerra;
+            } else if (tile === '2') {
+              texture = textures.dungeonFogo;
+            } else if (tile === '3') {
+              texture = textures.dungeonAgua;
+            } else if (tile === '4') {
+              texture = textures.dungeonAr;
+            } else if (tile === '5' || tile === 'F') {
+              texture = textures.portalChaos;
+            } else if (tile === '<') {
+              if (isTownMap) drawFloorUnderneath = true;
+              texture = textures.stairsUp;
+            } else if (tile === '>') {
+              if (isTownMap) drawFloorUnderneath = true;
+              texture = textures.stairsDown;
+            } else if (tile === 'X') {
+              ctx.drawImage(texture, drawX, drawY);
+              const chestKey = `${mapId}_${mapX}_${mapY}`;
+              const isOpened = player.openedChests?.includes(chestKey);
+              texture = isOpened ? textures.chestOpen : textures.chest;
+            }
+          }
+
+          if (mapId === 'OVERWORLD') {
+            let specialOverlay: HTMLCanvasElement | undefined;
+            if (tile === 'B') {
+              const isWaterLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === '~';
+              const isWaterRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === '~';
+              const isV = isWaterLeft || isWaterRight || (mapY > 0 && currentMap[mapY - 1]?.[mapX] === 'B') || (mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] === 'B');
+              specialOverlay = isV ? textures.bridgeV : textures.bridgeH;
+            } else if (tile === 'C') {
+              specialOverlay = textures.town;
+            } else if (tile === '0') {
+              specialOverlay = textures.dungeonPreludio;
+            } else if (tile === '6') {
+              specialOverlay = textures.dungeonDesafio;
+            } else if (tile === '1') {
+              specialOverlay = textures.dungeonTerra;
+            } else if (tile === '2') {
+              specialOverlay = textures.dungeonFogo;
+            } else if (tile === '3') {
+              specialOverlay = textures.dungeonAgua;
+            } else if (tile === '4') {
+              specialOverlay = textures.dungeonAr;
+            } else if (tile === '5' || tile === 'F') {
+              specialOverlay = textures.portalChaos;
+            } else if (tile === '<') {
+              specialOverlay = textures.stairsUp;
+            } else if (tile === '>') {
+              specialOverlay = textures.stairsDown;
+            } else if (tile === 'X') {
+              const chestKey = `${mapId}_${mapX}_${mapY}`;
+              const isOpened = player.openedChests?.includes(chestKey);
+              specialOverlay = isOpened ? textures.chestOpen : textures.chest;
+            }
+            drawOverworldTile(ctx, currentMap, mapX, mapY, drawX, drawY, TILE_SIZE, timestamp, currentWaterFrame, specialOverlay);
+          } else {
+            if (drawFloorUnderneath) {
+              ctx.drawImage(floorTexture, drawX, drawY);
+            }
+            if (custom2x2FountainQuad) {
+              ctx.drawImage(
+                custom2x2FountainQuad.frame,
+                custom2x2FountainQuad.sx,
+                custom2x2FountainQuad.sy,
+                TILE_SIZE,
+                TILE_SIZE,
+                drawX,
+                drawY,
+                TILE_SIZE,
+                TILE_SIZE
+              );
+            } else {
+              ctx.drawImage(texture, drawX, drawY);
+            }
+          }
+
+          // Auto-tiled outer stone border curb around town flowerbeds ('G')
+          if (mapId.startsWith('TOWN_') && tile === 'G') {
+            const topEdge = mapY === 0 || currentMap[mapY - 1]?.[mapX] !== 'G';
+            const bottomEdge = mapY === currentMap.length - 1 || currentMap[mapY + 1]?.[mapX] !== 'G';
+            const leftEdge = mapX === 0 || currentMap[mapY]?.[mapX - 1] !== 'G';
+            const rightEdge = mapX === currentMap[0].length - 1 || currentMap[mapY]?.[mapX + 1] !== 'G';
+            if (topEdge) {
+              ctx.fillStyle = '#090d16';
+              ctx.fillRect(drawX, drawY, TILE_SIZE, 1);
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(drawX, drawY + 1, TILE_SIZE, 1);
+              ctx.fillStyle = '#475569';
+              ctx.fillRect(drawX, drawY + 2, TILE_SIZE, 1);
+              ctx.fillStyle = 'rgba(0,0,0,0.22)';
+              ctx.fillRect(drawX, drawY + 3, TILE_SIZE, 1);
+            }
+            if (bottomEdge) {
+              ctx.fillStyle = '#64748b';
+              ctx.fillRect(drawX, drawY + TILE_SIZE - 3, TILE_SIZE, 1);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(drawX, drawY + TILE_SIZE - 2, TILE_SIZE, 1);
+              ctx.fillStyle = '#090d16';
+              ctx.fillRect(drawX, drawY + TILE_SIZE - 1, TILE_SIZE, 1);
+            }
+            if (leftEdge) {
+              ctx.fillStyle = '#090d16';
+              ctx.fillRect(drawX, drawY, 1, TILE_SIZE);
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(drawX + 1, drawY, 1, TILE_SIZE);
+              ctx.fillStyle = '#475569';
+              ctx.fillRect(drawX + 2, drawY, 1, TILE_SIZE);
+            }
+            if (rightEdge) {
+              ctx.fillStyle = '#64748b';
+              ctx.fillRect(drawX + TILE_SIZE - 3, drawY, 1, TILE_SIZE);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(drawX + TILE_SIZE - 2, drawY, 1, TILE_SIZE);
+              ctx.fillStyle = '#090d16';
+              ctx.fillRect(drawX + TILE_SIZE - 1, drawY, 1, TILE_SIZE);
+            }
+          }
+
+          // Animated town lantern warm light halo
+          if (tile === 'L') {
+            const flicker = Math.sin(timestamp * 0.005 + mapX * 2 + mapY * 3) * 0.08 + 0.32;
+            const grad = ctx.createRadialGradient(
+              drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5, 2,
+              drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5, TILE_SIZE * 1.2
+            );
+            grad.addColorStop(0, `rgba(253, 224, 71, ${flicker})`);
+            grad.addColorStop(0.5, `rgba(251, 146, 60, ${flicker * 0.4})`);
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE * 0.5, TILE_SIZE * 1.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Animated town fountain sparkles (only on Cornelia 2x2 plaza fountain)
+          if (tile === '~' && mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 3 && mapY <= 4) {
+            const sparkle = Math.sin(timestamp * 0.008 + mapX + mapY) > 0.3;
+            if (sparkle) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(drawX + TILE_SIZE * 0.5 - 1 + Math.sin(timestamp * 0.01) * 4, drawY + TILE_SIZE * 0.5 - 2, 2, 2);
+            }
+          }
+
+          // Town Building Signboard (Only rendered ONCE per building, directly above the entrance doorway)
+          if (mapId.startsWith('TOWN_')) {
+            const isDoor =
+              texture === textures.shopDoor ||
+              texture === textures.forgeDoor ||
+              texture === textures.innDoor ||
+              texture === textures.houseDoor;
+
+            if (isDoor) {
+              const signText =
+                texture === textures.shopDoor ? 'LOJA' :
+                texture === textures.forgeDoor ? 'FORJA' :
+                texture === textures.innDoor ? 'POUSADA' : 'CASA';
+              const signColor =
+                texture === textures.shopDoor ? '#38bdf8' :
+                texture === textures.forgeDoor ? '#f97316' :
+                texture === textures.innDoor ? '#4ade80' : '#fbbf24';
+
+              // Hanging wooden signboard plaque
+              ctx.fillStyle = '#451a03';
+              ctx.fillRect(drawX + 3, drawY + 1, TILE_SIZE - 6, 9);
+              ctx.fillStyle = '#78350f';
+              ctx.fillRect(drawX + 4, drawY + 2, TILE_SIZE - 8, 7);
+              // Hanging iron chains
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(drawX + 6, drawY - 1, 1, 3);
+              ctx.fillRect(drawX + TILE_SIZE - 7, drawY - 1, 1, 3);
+
+              ctx.font = 'bold 8px monospace';
+              ctx.fillStyle = signColor;
+              ctx.textAlign = 'center';
+              ctx.fillText(signText, drawX + TILE_SIZE * 0.5, drawY + 8);
+            } else if (tile === '<') {
+              ctx.font = 'bold 8px monospace';
+              ctx.fillStyle = '#e2e8f0';
+              ctx.textAlign = 'center';
+              ctx.fillText('SAIDA', drawX + TILE_SIZE * 0.5, drawY + TILE_SIZE - 2);
+            }
+          }
+
+          // Town canal stone embankments vs animated shoreline foam for other maps
+          if (mapId !== 'OVERWORLD' && tile === '~' && mapY >= 0 && mapY < currentMap.length && mapX >= 0 && mapX < currentMap[0].length) {
+            const isCorneliaFountain = mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 3 && mapY <= 4;
+            if (mapId.startsWith('TOWN_') && !isCorneliaFountain) {
+              const topLand = mapY > 0 && currentMap[mapY - 1]?.[mapX] !== '~' && currentMap[mapY - 1]?.[mapX] !== 'B';
+              const bottomLand = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] !== '~' && currentMap[mapY + 1]?.[mapX] !== 'B';
+              const leftLand = mapX > 0 && currentMap[mapY]?.[mapX - 1] !== '~' && currentMap[mapY]?.[mapX - 1] !== 'B';
+              const rightLand = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] !== '~' && currentMap[mapY]?.[mapX + 1] !== 'B';
+
+              if (topLand) {
+                ctx.fillStyle = '#090d16';
+                ctx.fillRect(drawX, drawY, TILE_SIZE, 1);
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(drawX, drawY + 1, TILE_SIZE, 2);
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(drawX, drawY + 3, TILE_SIZE, 1);
+                ctx.fillStyle = 'rgba(0,0,0,0.32)';
+                ctx.fillRect(drawX, drawY + 4, TILE_SIZE, 2);
+              }
+              if (bottomLand) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(drawX, drawY + TILE_SIZE - 3, TILE_SIZE, 1);
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(drawX, drawY + TILE_SIZE - 2, TILE_SIZE, 1);
+                ctx.fillStyle = '#090d16';
+                ctx.fillRect(drawX, drawY + TILE_SIZE - 1, TILE_SIZE, 1);
+              }
+              if (leftLand) {
+                ctx.fillStyle = '#090d16';
+                ctx.fillRect(drawX, drawY, 1, TILE_SIZE);
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(drawX + 1, drawY, 2, TILE_SIZE);
+                ctx.fillStyle = 'rgba(0,0,0,0.22)';
+                ctx.fillRect(drawX + 3, drawY, 2, TILE_SIZE);
+              }
+              if (rightLand) {
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(drawX + TILE_SIZE - 3, drawY, 2, TILE_SIZE);
+                ctx.fillStyle = '#090d16';
+                ctx.fillRect(drawX + TILE_SIZE - 1, drawY, 1, TILE_SIZE);
+              }
+            } else if (!mapId.startsWith('TOWN_')) {
+              const foamWave = Math.sin(timestamp * 0.006 + (mapX * 0.7) + (mapY * 0.9)) * 1.5;
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+              if (mapY > 0 && currentMap[mapY - 1]?.[mapX] !== '~' && currentMap[mapY - 1]?.[mapX] !== 'B') {
+                ctx.fillRect(drawX, drawY, TILE_SIZE, 3 + foamWave);
+              }
+              if (mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] !== '~' && currentMap[mapY + 1]?.[mapX] !== 'B') {
+                ctx.fillRect(drawX, drawY + TILE_SIZE - (3 + foamWave), TILE_SIZE, 3 + foamWave);
+              }
+              if (mapX > 0 && currentMap[mapY]?.[mapX - 1] !== '~' && currentMap[mapY]?.[mapX - 1] !== 'B') {
+                ctx.fillRect(drawX, drawY, 3 + foamWave, TILE_SIZE);
+              }
+              if (mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] !== '~' && currentMap[mapY]?.[mapX + 1] !== 'B') {
+                ctx.fillRect(drawX + TILE_SIZE - (3 + foamWave), drawY, 3 + foamWave, TILE_SIZE);
+              }
+            }
+          }
+
+          // Subtle grid line / tile relief for structured interiors, towns, and dungeons (omitted on organic Overworld)
+          if (mapId !== 'OVERWORLD' && tile !== '~') {
+            ctx.strokeStyle = 'rgba(0,0,0,0.06)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(drawX, drawY, TILE_SIZE, TILE_SIZE);
+          }
+
+          // Final boss portal seal
+          if (tile === 'F' && player.artifacts.length < 4) {
+            ctx.fillStyle = 'rgba(0,0,0,0.75)';
+            ctx.fillRect(drawX, drawY, TILE_SIZE, TILE_SIZE);
+            ctx.strokeStyle = '#ef4444';
+            ctx.strokeRect(drawX + 2, drawY + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          }
+
+          // Town / City entrance landmark highlight
+          if (tile === 'C') {
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+            ctx.beginPath();
+            ctx.arc(drawX + TILE_SIZE / 2, drawY + TILE_SIZE / 2, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = 'bold 9px monospace';
+            ctx.fillStyle = '#fef08a';
+            ctx.textAlign = 'center';
+            ctx.fillText('CIDADE', drawX + TILE_SIZE / 2, drawY + TILE_SIZE - 3);
+          } else if (['0', '1', '2', '3', '4', '5', '6'].includes(tile as string)) {
+            const dungeonNames: Record<string, string> = { 
+              '0': 'PRELUDIO', 
+              '6': 'DESAFIO',
+              '1': 'TERRA', 
+              '2': 'FOGO', 
+              '3': 'AGUA', 
+              '4': 'AR', 
+              '5': 'CHAOS' 
+            };
+            ctx.font = 'bold 9px monospace';
+            ctx.fillStyle = '#fca5a5';
+            ctx.textAlign = 'center';
+            ctx.fillText(dungeonNames[tile as string] || 'DUNGEON', drawX + TILE_SIZE / 2, drawY + TILE_SIZE - 3);
+          }
+        }
+      }
+
+      // Draw Artifacts with glowing pulse and floating hover
+      const floatOffset = Math.sin(timestamp * 0.005) * 3;
+      artifacts.forEach(art => {
+        if (art.x >= cameraX - 1 && art.x < cameraX + viewW + 1 && art.y >= cameraY - 1 && art.y < cameraY + viewH + 1) {
+          const screenX = (art.x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+          const screenY = (art.y - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+
+          // Golden glow ring
+          ctx.save();
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+          ctx.beginPath();
+          ctx.arc(screenX, screenY + 4, 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Drop shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.4)';
+          ctx.beginPath();
+          ctx.ellipse(screenX, screenY + 12, 12, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '28px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(art.emoji, screenX, screenY + floatOffset);
+          ctx.restore();
+        }
+      });
+
+      // 4. DRAW ALL ENTITIES (Sorted by Y for correct depth perspective)
+      type RenderEntity =
+        | { type: 'hero'; hero: Hero; index: number; screenX: number; screenY: number; facingDir: FacingDir; walkPhase: number; isMoving: boolean }
+        | { type: 'npc'; npc: DynamicNPC; screenX: number; screenY: number; walkPhase: number; isPlayerFacing: boolean }
+        | { type: 'enemy'; enemy: { id: string; name: string; x: number; y: number; emoji: string; type: EnemyType }; screenX: number; screenY: number };
+
+      const entitiesToRender: RenderEntity[] = [];
+
+      // Add party characters
+      const heroWalkPhase = isMovingRef.current ? ((timestamp - stepStartTimeRef.current) / STEP_DURATION) : 0;
+      partyHeroes.forEach((hero, index) => {
+        const pos = visualPositionsRef.current[index];
+        const screenX = (pos.x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+        const screenY = (pos.y - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+        entitiesToRender.push({
+          type: 'hero',
+          hero,
+          index,
+          screenX,
+          screenY,
+          facingDir: pos.dir,
+          walkPhase: heroWalkPhase,
+          isMoving: isMovingRef.current,
+        });
+      });
+
+      // Add dynamic NPCs in view
+      const leadDir = leaderDirRef.current;
+      const facingDx = leadDir === 3 ? 1 : leadDir === 2 ? -1 : 0;
+      const facingDy = leadDir === 0 ? 1 : leadDir === 1 ? -1 : 0;
+      const playerFrontX = player.x + facingDx;
+      const playerFrontY = player.y + facingDy;
+
+      npcsRef.current.forEach(npc => {
+        if (
+          npc.visualX >= cameraX - 1.5 &&
+          npc.visualX <= cameraX + viewW + 1.5 &&
+          npc.visualY >= cameraY - 1.5 &&
+          npc.visualY <= cameraY + viewH + 1.5
+        ) {
+          const screenX = (npc.visualX - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+          const screenY = (npc.visualY - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+          const npcWalkPhase = npc.isMoving ? ((timestamp - npc.moveStartTime) / npc.moveDuration) : 0;
+          const isPlayerFacing = (npc.x === playerFrontX && npc.y === playerFrontY) || (npc.targetX === playerFrontX && npc.targetY === playerFrontY);
+
+          entitiesToRender.push({
+            type: 'npc',
+            npc,
+            screenX,
+            screenY,
+            walkPhase: npcWalkPhase,
+            isPlayerFacing,
+          });
+        }
+      });
+
+      // Add Enemies & Bosses in view
+      enemies.forEach(enemy => {
+        if (
+          enemy.x >= cameraX - 1 &&
+          enemy.x < cameraX + viewW + 1 &&
+          enemy.y >= cameraY - 1 &&
+          enemy.y < cameraY + viewH + 1
+        ) {
+          const screenX = (enemy.x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+          const screenY = (enemy.y - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+          entitiesToRender.push({
+            type: 'enemy',
+            enemy,
+            screenX,
+            screenY,
+          });
+        }
+      });
+
+      // Sort all entities strictly by screenY so foreground entities occlude background entities
+      entitiesToRender.sort((a, b) => a.screenY - b.screenY);
+
+      entitiesToRender.forEach(entity => {
+        if (entity.type === 'hero') {
+          drawPartyHero(
+            ctx,
+            entity.hero,
+            entity.screenX,
+            entity.screenY,
+            entity.facingDir,
+            entity.walkPhase,
+            entity.isMoving,
+            entity.index
+          );
+        } else if (entity.type === 'npc') {
+          if (entity.npc.hero) {
+            drawPartyHero(
+              ctx,
+              entity.npc.hero,
+              entity.screenX,
+              entity.screenY,
+              entity.npc.facingDir,
+              entity.walkPhase,
+              false,
+              entity.npc.heroIndex ?? 1
+            );
+            if (entity.isPlayerFacing) {
+              const bubbleY = entity.screenY - 14 + Math.sin(timestamp * 0.005) * 2;
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = '#1e1b4b';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.roundRect(entity.screenX + 2, bubbleY, 14, 10, 3);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#1e1b4b';
+              for (let dot = 0; dot < 3; dot++) {
+                ctx.fillRect(entity.screenX + 4.5 + dot * 3.5, bubbleY + 4, 1.5, 1.5);
+              }
+            }
+          } else {
+            drawTownNPC(
+              ctx,
+              entity.npc,
+              entity.screenX,
+              entity.screenY,
+              entity.walkPhase,
+              entity.isPlayerFacing,
+              timestamp
+            );
+          }
+        } else if (entity.type === 'enemy') {
+          drawMapEnemy(ctx, entity.enemy, entity.screenX, entity.screenY, timestamp);
+        }
+      });
+
+      // 5. DUNGEON & FOREST PROLOGUE ATMOSPHERIC LIGHTING
+      if (mapId === 'FOREST_PROLOGUE') {
+        const screenW = viewW * TILE_SIZE;
+        const screenH = viewH * TILE_SIZE;
+
+        ctx.fillStyle = 'rgba(6, 78, 59, 0.08)';
+        ctx.fillRect(0, 0, screenW, screenH);
+
+        for (let i = 0; i < 16; i++) {
+          const seed = (i * 997 + Math.floor(timestamp * 0.02)) % 1000;
+          const lx = ((i * 67 + seed * 1.2 + Math.sin(timestamp * 0.0015 + i) * 25) % screenW);
+          const ly = ((timestamp * 0.03 + i * 53) % screenH);
+          const leafW = (i % 3) + 2.5;
+          const leafH = (i % 2) + 1.8;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(74, 222, 128, 0.4)' : 'rgba(250, 204, 21, 0.35)';
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, leafW, leafH, timestamp * 0.002 + i, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (mapId.startsWith('DUNGEON_')) {
+        const screenW = viewW * TILE_SIZE;
+        const screenH = viewH * TILE_SIZE;
+        const leadPos = visualPositionsRef.current[0] || { x: cameraX, y: cameraY };
+        const leadScreenX = (leadPos.x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+        const leadScreenY = (leadPos.y - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+
+        if (mapId.startsWith('DUNGEON_FOGO')) {
+          // Volcanic heat ambience & floating embers
+          const heatFlicker = Math.sin(timestamp * 0.004) * 0.03 + 0.09;
+          ctx.fillStyle = `rgba(234, 88, 12, ${heatFlicker})`;
+          ctx.fillRect(0, 0, screenW, screenH);
+
+          // Fiery embers rising
+          for (let i = 0; i < 18; i++) {
+            const seed = (i * 997 + Math.floor(timestamp * 0.04)) % 1000;
+            const px = ((i * 59 + seed * 1.3) % screenW);
+            const py = (screenH - ((timestamp * 0.06 + i * 47) % screenH));
+            const size = (i % 3) + 1.5;
+            ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#fef08a';
+            ctx.fillRect(px, py, size, size);
+          }
+        } else if (mapId.startsWith('DUNGEON_AGUA')) {
+          // Submerged aquatic caustic glow & bubbles
+          ctx.fillStyle = 'rgba(6, 182, 212, 0.08)';
+          ctx.fillRect(0, 0, screenW, screenH);
+
+          // Rising bubbles
+          for (let i = 0; i < 16; i++) {
+            const bx = ((i * 73 + timestamp * 0.015) % screenW);
+            const by = (screenH - ((timestamp * 0.045 + i * 53) % screenH));
+            const bRad = (i % 3) + 1.5;
+            ctx.strokeStyle = 'rgba(153, 246, 228, 0.6)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(bx + Math.sin(timestamp * 0.003 + i) * 8, by, bRad, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (mapId.startsWith('DUNGEON_AR')) {
+          // Celestial wind mist & floating breeze wisps
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
+          ctx.fillRect(0, 0, screenW, screenH);
+
+          // Drifting celestial mist streaks
+          for (let i = 0; i < 10; i++) {
+            const mx = ((i * 110 + timestamp * 0.07) % (screenW + 120)) - 60;
+            const my = (i * 75 + Math.sin(timestamp * 0.002 + i) * 20) % screenH;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.beginPath();
+            ctx.ellipse(mx, my, 28 + (i % 4) * 8, 4 + (i % 2) * 2, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (mapId.startsWith('DUNGEON_FINAL')) {
+          // Apocalyptic void chaos energy
+          const voidPulse = Math.sin(timestamp * 0.003) * 0.04 + 0.10;
+          ctx.fillStyle = `rgba(147, 51, 234, ${voidPulse})`;
+          ctx.fillRect(0, 0, screenW, screenH);
+
+          // Chaotic purple & crimson void motes
+          for (let i = 0; i < 20; i++) {
+            const vx = (i * 53 + Math.sin(timestamp * 0.005 + i) * 40) % screenW;
+            const vy = (i * 41 + Math.cos(timestamp * 0.004 + i) * 40) % screenH;
+            ctx.fillStyle = i % 2 === 0 ? 'rgba(192, 132, 252, 0.7)' : 'rgba(239, 68, 68, 0.6)';
+            ctx.fillRect(vx, vy, 2.5, 2.5);
+          }
+        } else if (mapId.startsWith('DUNGEON_TERRA')) {
+          // Earth sanctuary emerald spore motes
+          ctx.fillStyle = 'rgba(34, 197, 94, 0.06)';
+          ctx.fillRect(0, 0, screenW, screenH);
+
+          for (let i = 0; i < 15; i++) {
+            const sx = (i * 67 + Math.sin(timestamp * 0.002 + i) * 30) % screenW;
+            const sy = (screenH - ((timestamp * 0.025 + i * 59) % screenH));
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.55)';
+            ctx.beginPath();
+            ctx.arc(sx, sy, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (mapId.startsWith('DUNGEON_DESAFIO')) {
+          // Golden arena glints
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.06)';
+          ctx.fillRect(0, 0, screenW, screenH);
+
+          for (let i = 0; i < 14; i++) {
+            const gx = (i * 79 + Math.cos(timestamp * 0.003 + i) * 25) % screenW;
+            const gy = (i * 61 + Math.sin(timestamp * 0.003 + i) * 25) % screenH;
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+            ctx.fillRect(gx, gy, 2, 2);
+          }
+        } else if (mapId.startsWith('DUNGEON_PRELUDIO')) {
+          // Subterranean torchlight halo around party
+          const torchRadius = 140 + Math.sin(timestamp * 0.006) * 6;
+          const torchGrad = ctx.createRadialGradient(
+            leadScreenX, leadScreenY, 15,
+            leadScreenX, leadScreenY, torchRadius
+          );
+          torchGrad.addColorStop(0, 'rgba(251, 191, 36, 0.18)');
+          torchGrad.addColorStop(0.6, 'rgba(245, 158, 11, 0.08)');
+          torchGrad.addColorStop(1, 'rgba(15, 23, 42, 0.35)');
+          ctx.fillStyle = torchGrad;
+          ctx.fillRect(0, 0, screenW, screenH);
+        }
+      }
+
+      ctx.restore(); // Restore zoom scale
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    animationFrameId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [partyHeroes, enemies, artifacts, mapId, onMove]);
+
+  return (
+    <div 
+      className="absolute inset-0 bg-[#020617] overflow-hidden select-none"
+      style={{
+        perspective: '950px',
+        perspectiveOrigin: '50% 65%',
+      }}
+    >
+      {/* 3D Mode 7 Tilted World Map Container */}
+      <div
+        className="w-full h-full origin-[50%_65%] transition-transform duration-500 ease-out"
+        style={{
+          transform: isTilted ? 'rotateX(22deg) scale(1.18)' : 'none',
+          transformStyle: 'preserve-3d',
+        }}
+      >
+        <canvas
+          ref={canvasRef}
+          width={1280}
+          height={720}
+          className="block w-full h-full object-cover"
+        />
+      </div>
+
+      {/* HUD Elements (Hidden during active cutscenes/dialogues) */}
+      {!isCutsceneActive && (
+        <>
+          {/* TOP RIGHT: Tilt Toggle & Menu Button */}
+          <div className="absolute top-4 right-4 flex items-center gap-2.5 z-20">
+
+            {/* Perspective Mode 7 Toggle */}
+            <button
+              id="toggle_map_tilt_btn"
+              onClick={() => setIsTilted(prev => !prev)}
+              className={`px-3 py-2 rounded-xl text-xs md:text-sm font-black border flex items-center gap-1.5 shadow-lg transition-all active:scale-95 ${
+                isTilted 
+                  ? 'bg-blue-600 text-white border-blue-300 shadow-blue-500/40' 
+                  : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white'
+              }`}
+              title="Alternar Inclinacao 3D do Mapa"
+            >
+              <span>{isTilted ? '3D' : '2D'}</span>
+            </button>
+
+            {/* Menu Button */}
+            <button
+              id="hud_open_menu_btn"
+              onClick={onToggleMenu}
+              className="px-4 py-2 bg-gradient-to-b from-blue-700 via-blue-900 to-[#050b33] hover:from-blue-600 hover:to-blue-800 text-white font-black text-sm md:text-base rounded-xl border-2 border-[#d8d8d8] shadow-[inset_0_0_0_1px_#000028,0_4px_12px_rgba(0,0,0,0.8)] flex items-center gap-2 cursor-pointer transition-all active:scale-95 uppercase tracking-wider select-none hover:shadow-[0_0_15px_rgba(56,189,248,0.5)]"
+              title="Abrir Menu do Jogo - Tecla M"
+            >
+              <span className="text-yellow-400 font-bold"></span>
+              <span className="drop-shadow-[1px_1px_0_#000]">MENU - M</span>
+            </button>
+          </div>
+
+          {/* OVERLAY MINIMAP - Somente no Mapa Mundi (desativado em cidades e masmorras) */}
+          {mapId === 'OVERWORLD' && (
+            <MinimapOverlay
+              mapId={mapId}
+              playerPos={{ x: player.x, y: player.y }}
+              enemies={enemies}
+              artifacts={artifacts}
+              openedChests={player.openedChests || []}
+              isMenuOpen={isMenuOpen}
+            />
+          )}
+
+
+        </>
+      )}
+    </div>
+  );
+};
+
+// ==========================================
+// DETAILED PARTY HERO SPRITE DRAWING ENGINE
+// ==========================================
+export function drawPartyHero(
+  ctx: CanvasRenderingContext2D,
+  hero: Hero,
+  screenX: number,
+  screenY: number,
+  facingDir: FacingDir,
+  walkPhase: number,
+  isMoving: boolean,
+  slotIndex: number
+) {
+  ctx.save();
+
+  const idleBreath = !isMoving ? Math.sin(Date.now() * 0.004 + slotIndex * 1.4) * 0.8 : 0;
+  const bob = isMoving ? Math.abs(Math.sin(walkPhase * Math.PI * 2)) * 3.5 : idleBreath;
+  const legSwing = isMoving ? Math.sin(walkPhase * Math.PI * 2) * 5 : 0;
+
+  // Ground oval shadow
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.48)';
+  ctx.beginPath();
+  ctx.ellipse(screenX, screenY + 3, 14.5, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle step dust puffs when walking
+  if (isMoving && Math.abs(Math.sin(walkPhase * Math.PI * 2)) > 0.72) {
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.45)';
+    ctx.fillRect(Math.round(screenX - 8 + (legSwing > 0 ? -3 : 10)), Math.round(screenY + 1), 3, 2);
+  }
+
+  const feetY = Math.round(screenY + 2 - bob);
+  const x = Math.round(screenX);
+  const heroClass = hero.heroClass || 'Cavalheiro';
+
+  // 1. LEGS / SHADED BOOTS with 1px SNES outline
+  const drawBoot = (bx: number, by: number, bw: number, bh: number) => {
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(bx, by + bh - 3, bw, 3);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(bx, by, bw - 1, 2);
+  };
+
+  if (facingDir === 2 || facingDir === 3) {
+    const flip = facingDir === 2 ? -1 : 1;
+    drawBoot(Math.round(x - 4 + legSwing * flip), feetY - 10, 8, 10);
+  } else {
+    drawBoot(x - 8, Math.round(feetY - 10 + legSwing * 0.3), 6, 10);
+    drawBoot(x + 2, Math.round(feetY - 10 - legSwing * 0.3), 6, 10);
+  }
+
+  // 2. CAPE / BACK COAT (drawn behind if facing Down/Left/Right)
+  if (facingDir !== 1) {
+    drawCapeOrCoat(ctx, heroClass, x, feetY - 26, facingDir, isMoving, walkPhase);
+  }
+
+  // 3. TORSO / ARMOR / TUNIC
+  drawTorso(ctx, heroClass, x, feetY - 26, facingDir);
+
+  // 4. CAPE (drawn in front if facing Up)
+  if (facingDir === 1) {
+    drawCapeOrCoat(ctx, heroClass, x, feetY - 26, facingDir, isMoving, walkPhase);
+  }
+
+  // 5. HEAD & FACE
+  drawHead(ctx, heroClass, x, feetY - 38, facingDir);
+
+  // 6. CLASS WEAPON / GEAR
+  drawWeaponOrGear(ctx, heroClass, x, feetY - 20, facingDir, isMoving, walkPhase);
+
+  ctx.restore();
+}
+
+// Draw Outlined Shaded Cape / Coat
+function drawCapeOrCoat(
+  ctx: CanvasRenderingContext2D,
+  heroClass: HeroClass,
+  x: number,
+  y: number,
+  facingDir: FacingDir,
+  isMoving: boolean,
+  walkPhase: number
+) {
+  const sway = isMoving ? Math.sin(walkPhase * Math.PI * 2) * 2.5 : Math.sin(Date.now() * 0.003) * 0.8;
+
+  const drawOutlinedCloak = (fill: string, shade: string, trim?: string, extraH = 0) => {
+    ctx.beginPath();
+    ctx.moveTo(x - 9, y);
+    ctx.lineTo(x + 9, y);
+    ctx.lineTo(x + 12 + sway, y + 18 + extraH);
+    ctx.lineTo(x - 12 + sway, y + 18 + extraH);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Inner fold shadow
+    ctx.fillStyle = shade;
+    ctx.fillRect(x + 2 + sway * 0.5, y + 3, 4, 13 + extraH);
+
+    if (trim) {
+      ctx.fillStyle = trim;
+      ctx.fillRect(x - 11 + sway, y + 16 + extraH, 22, 2);
+    }
+  };
+
+  switch (heroClass) {
+    case 'Guerreiro':
+      drawOutlinedCloak('#b91c1c', '#7f1d1d');
+      break;
+
+    case 'Cavaleiro':
+    case 'Cavalheiro':
+      drawOutlinedCloak('#1d4ed8', '#1e3a8a', '#facc15', 1);
+      break;
+
+    case 'Ladrao':
+      drawOutlinedCloak('#047857', '#064e3b', undefined, -2);
+      break;
+
+    case 'Ninja':
+    case 'Arqueiro':
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 4);
+      ctx.lineTo(x - 15 - sway * 2.4, y + 6);
+      ctx.lineTo(x - 12 - sway * 2.4, y + 11);
+      ctx.lineTo(x + 1, y + 1);
+      ctx.closePath();
+      ctx.fillStyle = '#dc2626';
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      break;
+
+    case 'Monge':
+    case 'Lutador':
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 8);
+      ctx.lineTo(x - 15 - sway * 2, y - 4);
+      ctx.lineTo(x - 12 - sway * 2, y + 1);
+      ctx.closePath();
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      break;
+
+    case 'Mestre':
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 8);
+      ctx.lineTo(x - 17 - sway * 2.5, y - 2);
+      ctx.lineTo(x - 13 - sway * 2.5, y + 4);
+      ctx.closePath();
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      break;
+
+    case 'Mago Branco':
+      drawOutlinedCloak('#f8fafc', '#cbd5e1', '#dc2626');
+      break;
+
+    case 'Mago Branco Superior':
+      drawOutlinedCloak('#ffffff', '#e2e8f0', '#facc15', 1);
+      break;
+
+    case 'Mago Negro':
+    case 'Mago':
+      drawOutlinedCloak('#1e1b4b', '#0f172a', '#d97706', 1);
+      break;
+
+    case 'Mago Negro Superior':
+      drawOutlinedCloak('#4c1d95', '#2e1065', '#c084fc', 2);
+      break;
+
+    case 'Mago Vermelho':
+      drawOutlinedCloak('#b91c1c', '#7f1d1d');
+      break;
+
+    case 'Mago Vermelho Superior':
+    case 'Alquimista':
+    case 'Inventor':
+    default:
+      drawOutlinedCloak('#991b1b', '#7f1d1d', '#facc15', 1);
+      break;
+  }
+}
+
+// Draw Outlined Shaded Character Torso & Armor
+function drawTorso(
+  ctx: CanvasRenderingContext2D,
+  heroClass: HeroClass,
+  x: number,
+  y: number,
+  facingDir: FacingDir
+) {
+  // Base dark silhouette outline behind torso
+  ctx.fillStyle = '#090d16';
+  ctx.fillRect(x - 9, y - 1, 18, 18);
+
+  switch (heroClass) {
+    case 'Guerreiro':
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(x - 8, y, 10, 4);
+      // Outlined Iron Pauldrons
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(x - 11, y - 3, 7, 8);
+      ctx.fillRect(x + 4, y - 3, 7, 8);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x - 10, y - 2, 5, 6);
+      ctx.fillRect(x + 5, y - 2, 5, 6);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x - 10, y - 2, 4, 2);
+      ctx.fillRect(x + 5, y - 2, 4, 2);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(x - 4, y + 4, 8, 8);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x - 8, y + 12, 16, 3);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x - 2, y + 12, 4, 3);
+      break;
+
+    case 'Cavaleiro':
+    case 'Cavalheiro':
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(x - 11, y - 3, 8, 8);
+      ctx.fillRect(x + 3, y - 3, 8, 8);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(x - 10, y - 2, 6, 6);
+      ctx.fillRect(x + 4, y - 2, 6, 6);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(x - 10, y - 2, 4, 2);
+      ctx.fillRect(x + 4, y - 2, 4, 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x - 4, y + 2, 8, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 3, y + 3, 3, 5);
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(x - 8, y + 12, 16, 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - 1, y + 12, 2, 3);
+      break;
+
+    case 'Ladrao':
+      ctx.fillStyle = '#065f46';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(x - 6, y + 1, 10, 6);
+      ctx.fillStyle = '#047857';
+      ctx.fillRect(x - 6, y + 5, 12, 8);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      ctx.fillRect(x - 4, y + 1, 3, 12);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 2, y + 11, 3, 3);
+      break;
+
+    case 'Ninja':
+    case 'Arqueiro':
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(x - 6, y + 1, 10, 5);
+      ctx.fillStyle = '#27272a';
+      ctx.fillRect(x - 6, y + 6, 12, 6);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 8, y + 10, 16, 4);
+      ctx.fillStyle = '#f87171';
+      ctx.fillRect(x - 6, y + 10, 8, 1.5);
+      break;
+
+    case 'Monge':
+    case 'Lutador':
+      ctx.fillStyle = '#f4b384';
+      ctx.fillRect(x - 7, y, 14, 15);
+      ctx.fillStyle = '#fed7aa';
+      ctx.fillRect(x - 5, y + 1, 5, 6);
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(x - 8, y, 5, 15);
+      ctx.fillRect(x + 3, y, 5, 15);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(x - 8, y, 3, 7);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      break;
+
+    case 'Mestre':
+      ctx.fillStyle = '#f4b384';
+      ctx.fillRect(x - 7, y, 14, 15);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(x - 8, y, 5, 15);
+      ctx.fillRect(x + 3, y, 5, 15);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - 8, y, 3, 7);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(x - 3, y + 11, 6, 2);
+      break;
+
+    case 'Mago Branco':
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x + 3, y + 1, 5, 14);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 7, y + 12, 4, 3);
+      ctx.fillRect(x - 1, y + 12, 3, 3);
+      ctx.fillRect(x + 4, y + 12, 3, 3);
+      ctx.fillStyle = '#0284c7';
+      ctx.fillRect(x - 2, y + 2, 4, 3);
+      break;
+
+    case 'Mago Branco Superior':
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 8, y + 12, 16, 3);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(x - 6, y + 4, 12, 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(x, y + 3, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 1, y + 2, 1, 1);
+      break;
+
+    case 'Mago Negro':
+    case 'Mago':
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(x - 6, y + 1, 10, 12);
+      ctx.fillStyle = '#60a5fa';
+      ctx.fillRect(x - 5, y + 1, 4, 6);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 2, y + 11, 4, 3);
+      break;
+
+    case 'Mago Negro Superior':
+      ctx.fillStyle = '#4c1d95';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#7e22ce';
+      ctx.fillRect(x - 6, y + 1, 10, 12);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 2, y + 3, 4, 8);
+      ctx.fillStyle = '#c084fc';
+      ctx.fillRect(x - 1, y + 4, 2, 6);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      break;
+
+    case 'Mago Vermelho':
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - 7, y + 1, 8, 9);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x - 4, y, 8, 5);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 1, y + 2, 2, 2);
+      break;
+
+    case 'Mago Vermelho Superior':
+    case 'Alquimista':
+    case 'Inventor':
+    default:
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(x - 8, y, 16, 16);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 7, y + 1, 8, 10);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 8, y, 16, 2);
+      ctx.fillRect(x - 8, y + 11, 16, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 3, y + 1, 6, 4);
+      break;
+  }
+}
+
+// Draw Stylized 16-bit Character Head, Hair, Eyes & Hats
+function drawHead(
+  ctx: CanvasRenderingContext2D,
+  heroClass: HeroClass,
+  x: number,
+  y: number,
+  facingDir: FacingDir
+) {
+  // Base head silhouette outline
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.arc(x, y, 8.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm shaded skin
+  ctx.fillStyle = '#fbc69f';
+  ctx.beginPath();
+  ctx.arc(x, y, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffe1c6';
+  ctx.beginPath();
+  ctx.arc(x - 1.5, y - 1.5, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive anime eyes with white sclera & specular dot
+  if (facingDir !== 1 && !heroClass.includes('Mago Negro') && heroClass !== 'Cavaleiro') {
+    const drawEye = (ex: number) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(ex, y - 1, 2.5, 3);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(ex + 0.5, y, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ex, y - 1, 1, 1);
+    };
+    if (facingDir === 2) {
+      drawEye(x - 5.5);
+    } else if (facingDir === 3) {
+      drawEye(x + 3);
+    } else {
+      drawEye(x - 4.2);
+      drawEye(x + 1.8);
+    }
+  }
+
+  // Class Headwear / Hair / Hats with crisp 1px dark ink outlines
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.4;
+
+  switch (heroClass) {
+    case 'Guerreiro':
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 7.8, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - 4, y - 9, 5, 4);
+      ctx.fillRect(x - 8, y - 2, 3, 6);
+      ctx.fillRect(x + 5, y - 2, 3, 6);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x - 6, y - 4, 12, 2.5);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x - 4, y - 4, 5, 1);
+      break;
+
+    case 'Cavaleiro':
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.arc(x, y - 1, 8.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x - 5, y - 7, 6, 4);
+      if (facingDir !== 1) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(x - 5, y - 2, 10, 3);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(x - 3.5, y - 1, 2, 1.5);
+        ctx.fillRect(x + 1.5, y - 1, 2, 1.5);
+      }
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.moveTo(x - 2.5, y - 7);
+      ctx.lineTo(x + 2.5, y - 7);
+      ctx.lineTo(x, y - 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+
+    case 'Cavalheiro':
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 8, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 8, y - 2, 3, 7);
+      ctx.fillRect(x + 5, y - 2, 3, 7);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x - 5, y - 5, 10, 2);
+      break;
+
+    case 'Ladrao':
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 8, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - 6, y - 5, 8, 2);
+      ctx.fillStyle = '#0369a1';
+      ctx.fillRect(x - 10, y - 2, 3, 5);
+      break;
+
+    case 'Ninja':
+    case 'Arqueiro':
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 8, Math.PI * 0.8, Math.PI * 2.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 6, y + 1, 12, 6);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 7, y - 4, 14, 2.5);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x - 3, y - 4, 6, 2.5);
+      break;
+
+    case 'Monge':
+    case 'Lutador':
+      ctx.fillStyle = '#292524';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 7.8, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 7, y - 2, 2.5, 4);
+      ctx.fillRect(x + 4.5, y - 2, 2.5, 4);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(x - 7, y - 4, 14, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(x - 4, y - 4, 5, 1);
+      break;
+
+    case 'Mestre':
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 8.2, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 8, y - 2, 3, 7);
+      ctx.fillRect(x + 5, y - 2, 3, 7);
+      if (facingDir !== 1) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(x - 3, y + 3, 6, 5);
+      }
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 7, y - 4, 14, 3);
+      break;
+
+    case 'Mago Branco':
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 8.4, Math.PI * 0.8, Math.PI * 2.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 8, y - 3, 3, 7);
+      ctx.fillRect(x + 5, y - 3, 3, 7);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 6, y - 6, 12, 2);
+      break;
+
+    case 'Mago Branco Superior':
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, y - 2, 8.8, Math.PI * 0.8, Math.PI * 2.2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(x - 8.5, y - 3, 3.5, 8);
+      ctx.fillRect(x + 5, y - 3, 3.5, 8);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 6, y - 6, 12, 2.5);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(x - 1, y - 7, 2, 2.5);
+      break;
+
+    case 'Mago Negro':
+    case 'Mago':
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y - 2);
+      ctx.lineTo(x + 12, y - 2);
+      ctx.lineTo(x + 3, y - 19);
+      ctx.lineTo(x - 2, y - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 2);
+      ctx.lineTo(x + 5, y - 2);
+      ctx.lineTo(x, y - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(x - 6, y - 2, 12, 7);
+      if (facingDir !== 1) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(x - 4, y, 2.5, 2);
+        ctx.fillRect(x + 1.5, y, 2.5, 2);
+      }
+      break;
+
+    case 'Mago Negro Superior':
+      ctx.fillStyle = '#3b0764';
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y - 2);
+      ctx.lineTo(x + 12, y - 2);
+      ctx.lineTo(x + 3, y - 20);
+      ctx.lineTo(x - 2, y - 19);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#6b21a8';
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 2);
+      ctx.lineTo(x + 5, y - 2);
+      ctx.lineTo(x, y - 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 1.5, y - 11, 3, 3);
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(x - 6, y - 2, 12, 7);
+      if (facingDir !== 1) {
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(x - 4, y, 2.5, 2);
+        ctx.fillRect(x + 1.5, y, 2.5, 2);
+      }
+      break;
+
+    case 'Mago Vermelho':
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y - 4);
+      ctx.lineTo(x + 13, y - 15);
+      ctx.lineTo(x + 8, y - 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.moveTo(x - 11, y - 2);
+      ctx.lineTo(x + 11, y - 2);
+      ctx.lineTo(x + 3, y - 13);
+      ctx.lineTo(x - 7, y - 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - 8, y - 4, 16, 2.5);
+      break;
+
+    case 'Mago Vermelho Superior':
+    case 'Alquimista':
+    case 'Inventor':
+    default:
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y - 4);
+      ctx.lineTo(x + 14, y - 16);
+      ctx.lineTo(x + 8, y - 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y - 2);
+      ctx.lineTo(x + 12, y - 2);
+      ctx.lineTo(x + 4, y - 14);
+      ctx.lineTo(x - 8, y - 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 9, y - 4, 18, 2);
+      break;
+  }
+}
+
+// Draw Outlined Class Weapon / Handheld Gear
+function drawWeaponOrGear(
+  ctx: CanvasRenderingContext2D,
+  heroClass: HeroClass,
+  x: number,
+  y: number,
+  facingDir: FacingDir,
+  isMoving: boolean,
+  walkPhase: number
+) {
+  const armSwing = isMoving ? Math.sin(walkPhase * Math.PI * 2) * 3 : 0;
+
+  switch (heroClass) {
+    case 'Guerreiro':
+      ctx.save();
+      ctx.translate(x + 9, y + 2 + armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -11, 5, 17);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(0, -10, 3, 15);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-2, 2, 7, 2.5);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(0.5, 4.5, 2, 3.5);
+      ctx.restore();
+      break;
+
+    case 'Cavaleiro':
+    case 'Cavalheiro':
+      ctx.save();
+      ctx.translate(x + 9, y + 2 + armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -13, 5, 19);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, -12, 3, 17);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-2.5, 1, 8, 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(0.5, 1.5, 2, 2);
+      ctx.restore();
+      break;
+
+    case 'Ladrao':
+      ctx.save();
+      ctx.translate(x + 8, y + 4 + armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -7, 4.5, 12);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, -6, 2.5, 10);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(0, 4, 2.5, 3);
+      ctx.restore();
+      break;
+
+    case 'Ninja':
+    case 'Arqueiro':
+      ctx.save();
+      ctx.translate(x + 8, y + 3 + armSwing);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(1, -7);
+      ctx.lineTo(3.5, 0);
+      ctx.lineTo(1, 4);
+      ctx.lineTo(-1.5, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(0, 4, 2, 3);
+      ctx.restore();
+      break;
+
+    case 'Monge':
+    case 'Lutador':
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(x - 11, y + 2 + armSwing, 6, 6);
+      ctx.fillRect(x + 6, y + 2 - armSwing, 6, 6);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x - 10, y + 3 + armSwing, 4, 4);
+      ctx.fillRect(x + 7, y + 3 - armSwing, 4, 4);
+      break;
+
+    case 'Mestre':
+      ctx.fillStyle = '#090d16';
+      ctx.beginPath();
+      ctx.arc(x - 8, y + 5 + armSwing, 4.5, 0, Math.PI * 2);
+      ctx.arc(x + 9, y + 5 - armSwing, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(x - 8, y + 5 + armSwing, 3.5, 0, Math.PI * 2);
+      ctx.arc(x + 9, y + 5 - armSwing, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 9, y + 4 + armSwing, 2, 2);
+      ctx.fillRect(x + 8, y + 4 - armSwing, 2, 2);
+      break;
+
+    case 'Mago Branco':
+      ctx.save();
+      ctx.translate(x + 9, y - 2 - armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -13, 4.5, 24);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(0, -12, 2.5, 22);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(1.2, -13, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.arc(1.2, -13, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+
+    case 'Mago Branco Superior':
+      ctx.save();
+      ctx.translate(x + 9, y - 3 - armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -14, 4.5, 25);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(0, -13, 2.5, 23);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3, -15, 8.5, 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(1.2, -14, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+
+    case 'Mago Negro':
+    case 'Mago':
+      ctx.save();
+      ctx.translate(x + 9, y - 2 - armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -13, 4.5, 24);
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(0, -12, 2.5, 22);
+      ctx.fillStyle = '#818cf8';
+      ctx.beginPath();
+      ctx.arc(1.2, -13, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(1.2, -13, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+
+    case 'Mago Negro Superior':
+      ctx.save();
+      ctx.translate(x + 9, y - 3 - armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -14, 4.5, 25);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, -13, 2.5, 23);
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath();
+      ctx.arc(1.2, -14, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(1.2, -14, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+
+    case 'Mago Vermelho':
+      ctx.save();
+      ctx.translate(x + 9, y + 2 + armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-0.5, -12, 4, 18);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0.5, -11, 2, 16);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(1.5, 3, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+
+    case 'Mago Vermelho Superior':
+    case 'Alquimista':
+    case 'Inventor':
+    default:
+      ctx.save();
+      ctx.translate(x + 9, y + 2 + armSwing);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(-1, -15, 5, 21);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0.5, -12, 2, 17);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(0, -14, 3, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(1.5, 3, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      break;
+  }
+}
+
+// ==========================================
+// DETAILED MAP ENEMY & BOSS SPRITE DRAWING
+// ==========================================
+function drawMapEnemy(
+  ctx: CanvasRenderingContext2D,
+  enemy: { id: string; name: string; x: number; y: number; emoji: string; type: EnemyType },
+  screenX: number,
+  screenY: number,
+  timestamp: number
+) {
+  ctx.save();
+
+  const isBoss = enemy.type === 'boss' || enemy.type?.startsWith('boss_') || enemy.id === 'boss' || enemy.id.startsWith('boss_') || enemy.id.startsWith('mini_boss_');
+  const floatAnim = Math.sin(timestamp / 240) * 3;
+  const pulseAnim = 0.8 + Math.sin(timestamp / 300) * 0.2;
+
+  // Ground Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.beginPath();
+  ctx.ellipse(screenX, screenY + 14, isBoss ? 24 : 14, isBoss ? 9 : 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (isBoss) {
+    // Menacing Boss Pulsing Aura
+    const auraGrad = ctx.createRadialGradient(screenX, screenY, 6, screenX, screenY, 36 * pulseAnim);
+    if (enemy.id === 'boss_terra' || enemy.type === 'boss_terra' || enemy.id === 'mini_boss_terra') {
+      auraGrad.addColorStop(0, 'rgba(34, 197, 94, 0.6)');
+      auraGrad.addColorStop(1, 'rgba(22, 101, 52, 0)');
+    } else if (enemy.id === 'boss_fogo' || enemy.type === 'boss_fogo' || enemy.id === 'mini_boss_fogo') {
+      auraGrad.addColorStop(0, 'rgba(239, 68, 68, 0.7)');
+      auraGrad.addColorStop(1, 'rgba(185, 28, 28, 0)');
+    } else if (enemy.id === 'boss_agua' || enemy.type === 'boss_agua' || enemy.id === 'mini_boss_agua') {
+      auraGrad.addColorStop(0, 'rgba(56, 189, 248, 0.7)');
+      auraGrad.addColorStop(1, 'rgba(3, 105, 161, 0)');
+    } else if (enemy.id === 'boss_ar' || enemy.type === 'boss_ar' || enemy.id === 'mini_boss_ar') {
+      auraGrad.addColorStop(0, 'rgba(250, 204, 21, 0.7)');
+      auraGrad.addColorStop(1, 'rgba(202, 138, 4, 0)');
+    } else if (enemy.id === 'boss_desafio' || enemy.type === 'boss_desafio' || enemy.id === 'mini_boss_desafio') {
+      auraGrad.addColorStop(0, 'rgba(168, 85, 247, 0.7)');
+      auraGrad.addColorStop(1, 'rgba(107, 33, 168, 0)');
+    } else if (enemy.id === 'boss_preludio' || enemy.type === 'boss_preludio' || enemy.id === 'mini_boss_preludio') {
+      auraGrad.addColorStop(0, 'rgba(148, 163, 184, 0.7)');
+      auraGrad.addColorStop(1, 'rgba(71, 85, 105, 0)');
+    } else {
+      auraGrad.addColorStop(0, 'rgba(147, 51, 234, 0.7)');
+      auraGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    }
+
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(screenX, screenY, 36 * pulseAnim, 0, Math.PI * 2);
+    ctx.fill();
+
+    const yOff = screenY + floatAnim - 4;
+    const isMiniBoss = enemy.id.startsWith('mini_boss_') || enemy.type?.startsWith('mini_boss_');
+    const bossSprite = getBossMapSpriteCanvas(enemy.id, enemy.type);
+
+    if (bossSprite) {
+      const drawSize = isMiniBoss ? 46 : 52;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        bossSprite,
+        Math.round(screenX - drawSize / 2),
+        Math.round(yOff - drawSize / 2 - 2),
+        drawSize,
+        drawSize
+      );
+      ctx.restore();
+    }
+
+    const bossLabel = enemy.name ? enemy.name.toUpperCase() : 'CHEFE';
+    ctx.font = 'bold 10px monospace';
+    const textW = ctx.measureText(bossLabel).width;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.fillRect(screenX - textW / 2 - 6, yOff - 42, textW + 12, 14);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(screenX - textW / 2 - 6, yOff - 42, textW + 12, 14);
+    ctx.fillStyle = '#fbbf24';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bossLabel, screenX, yOff - 35);
+  } else {
+    ctx.font = '28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const displayEmoji = enemy.emoji || ENEMY_TEMPLATES[enemy.type]?.emoji || '👾';
+    ctx.fillText(displayEmoji, screenX, screenY + floatAnim);
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draw Dynamic Town NPC with accurate directional sprites, walk bounce, shadows, and status indicators.
+ */
+function drawTownNPC(
+  ctx: CanvasRenderingContext2D,
+  npc: DynamicNPC,
+  screenX: number,
+  screenY: number,
+  walkPhase: number,
+  isPlayerFacing: boolean,
+  timestamp: number
+) {
+  ctx.save();
+
+  // Walk bounce, idle breathing and foot offsets
+  const isWalking = npc.isMoving;
+  const idleBreath = !isWalking ? Math.sin(timestamp * 0.0035 + npc.x * 1.7) * 0.7 : 0;
+  const bob = isWalking ? Math.sin(walkPhase * Math.PI * 2) * 2.2 : idleBreath;
+  const legOffset = isWalking ? Math.sin(walkPhase * Math.PI * 2) * 3 : 0;
+  const drawY = Math.round(screenY + bob);
+  const x = Math.round(screenX);
+
+  // Ground drop shadow
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(x, screenY + 12, 11.5, 4.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const dir = npc.facingDir; // 0: Down, 1: Up, 2: Left, 3: Right
+  const rawSprite = String(npc.spriteType || 'CITIZEN').toUpperCase();
+  const isFemale =
+    rawSprite === 'CITIZEN_F' ||
+    npc.name.toLowerCase().includes('marta') ||
+    npc.name.toLowerCase().includes('lunaria') ||
+    npc.name.toLowerCase().includes('melissa') ||
+    npc.name.toLowerCase().includes('driade') ||
+    npc.name.toLowerCase().includes('sacerdotisa');
+
+  if (rawSprite === 'CAT' || rawSprite === 'DOG') {
+    const isCat = rawSprite === 'CAT';
+    const bodyColor = isCat ? '#f97316' : '#b45309';
+    const detailColor = isCat ? '#c2410c' : '#78350f';
+    const earColor = isCat ? '#fdba74' : '#78350f';
+
+    // Crisp 1px dark contour
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x - 9, drawY - 3, 18, 12);
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(x - 8, drawY - 2, 16, 10);
+    if (isCat) {
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(x - 4, drawY - 2, 2, 4);
+      ctx.fillRect(x + 2, drawY - 2, 2, 4);
+    } else {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 6, drawY - 2, 12, 2);
+    }
+
+    ctx.fillStyle = detailColor;
+    ctx.fillRect(x - 7 + legOffset, drawY + 8, 3, 4);
+    ctx.fillRect(x + 4 - legOffset, drawY + 8, 3, 4);
+
+    const headX = dir === 2 ? x - 9 : dir === 3 ? x + 1 : x - 4;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(headX - 1, drawY - 10, 11, 10);
+    ctx.fillStyle = bodyColor;
+    ctx.fillRect(headX, drawY - 9, 9, 8);
+
+    ctx.fillStyle = earColor;
+    ctx.fillRect(headX, drawY - 12, 2.5, 3);
+    ctx.fillRect(headX + 6.5, drawY - 12, 2.5, 3);
+
+    if (dir !== 1) {
+      ctx.fillStyle = isCat ? '#22c55e' : '#0f172a';
+      if (dir === 0) {
+        ctx.fillRect(headX + 1.5, drawY - 7, 2, 2);
+        ctx.fillRect(headX + 5.5, drawY - 7, 2, 2);
+      } else if (dir === 2) {
+        ctx.fillRect(headX + 1, drawY - 7, 2, 2);
+      } else if (dir === 3) {
+        ctx.fillRect(headX + 6, drawY - 7, 2, 2);
+      }
+    }
+
+    const tailAnim = Math.sin(timestamp * 0.008) * 3;
+    ctx.strokeStyle = detailColor;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    const tailX = dir === 3 ? x - 8 : x + 8;
+    ctx.moveTo(tailX, drawY + 2);
+    ctx.lineTo(tailX + (dir === 3 ? -5 : 5), drawY - 4 + tailAnim);
+    ctx.stroke();
+  } else if (rawSprite === 'BIRD') {
+    const flap = Math.sin(timestamp * 0.014) * 2;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x - 6, drawY - 5, 12, 10);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(x - 5, drawY - 4, 10, 8);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(x - 3, drawY - 9, 6, 5);
+    ctx.fillStyle = '#f59e0b';
+    const beakX = dir === 2 ? x - 6 : x + 3;
+    ctx.fillRect(beakX, drawY - 7, 3, 2);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x - 3, drawY - 3 + flap, 6, 4);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(x - 3, drawY + 4, 2, 3);
+    ctx.fillRect(x + 1, drawY + 4, 2, 3);
+  } else {
+    const isChild = rawSprite === 'CHILD' || rawSprite === 'KID';
+    const scaleY = isChild ? 0.8 : 1;
+
+    let skinColor = '#fbc69f';
+    let hairColor = '#78350f';
+    let robeColor = isFemale ? '#0d9488' : '#0284c7';
+    let accentColor = isFemale ? '#f43f5e' : '#38bdf8';
+    let pantsColor = '#1e293b';
+
+    if (rawSprite === 'ELDER') {
+      skinColor = '#fdd3b0';
+      hairColor = '#e2e8f0';
+      robeColor = '#312e81';
+      accentColor = '#f59e0b';
+      pantsColor = '#1e1b4b';
+    } else if (rawSprite === 'GUARD') {
+      skinColor = '#fbc69f';
+      hairColor = '#475569';
+      robeColor = '#64748b';
+      accentColor = '#1d4ed8';
+      pantsColor = '#334155';
+    } else if (rawSprite === 'MERCHANT') {
+      skinColor = '#fbc69f';
+      hairColor = '#92400e';
+      robeColor = '#1d4ed8';
+      accentColor = '#fbbf24';
+      pantsColor = '#1e3a8a';
+    } else if (rawSprite === 'BLACKSMITH') {
+      skinColor = '#f4b384';
+      hairColor = '#1e293b';
+      robeColor = '#78350f';
+      accentColor = '#ea580c';
+      pantsColor = '#451a03';
+    } else if (rawSprite === 'INNKEEPER') {
+      skinColor = '#fbc69f';
+      hairColor = '#78350f';
+      robeColor = '#15803d';
+      accentColor = '#f8fafc';
+      pantsColor = '#451a03';
+    } else if (rawSprite === 'CHILD' || rawSprite === 'KID') {
+      skinColor = '#ffe1c6';
+      hairColor = '#ea580c';
+      robeColor = '#e11d48';
+      accentColor = '#fbbf24';
+      pantsColor = '#881337';
+    } else if (rawSprite === 'MONK' || rawSprite === 'SCHOLAR') {
+      skinColor = '#fbc69f';
+      hairColor = '#4c1d95';
+      robeColor = '#581c87';
+      accentColor = '#c084fc';
+      pantsColor = '#3b0764';
+    } else if (rawSprite === 'ELF') {
+      skinColor = '#ffe1c6';
+      hairColor = '#fef08a';
+      robeColor = '#047857';
+      accentColor = '#facc15';
+      pantsColor = '#064e3b';
+    } else if (rawSprite === 'NOBLE' || rawSprite === 'PIRATE') {
+      skinColor = '#fbc69f';
+      hairColor = '#451a03';
+      robeColor = rawSprite === 'PIRATE' ? '#b91c1c' : '#6b21a8';
+      accentColor = '#facc15';
+      pantsColor = '#3b0764';
+    }
+
+    // Legs / Shoes with 1px dark outline
+    if (dir === 0 || dir === 1) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(x - 7 + legOffset, drawY + Math.round(9 * scaleY), 6, Math.round(9 * scaleY));
+      ctx.fillRect(x + 1 - legOffset, drawY + Math.round(9 * scaleY), 6, Math.round(9 * scaleY));
+      ctx.fillStyle = pantsColor;
+      ctx.fillRect(x - 6 + legOffset, drawY + Math.round(10 * scaleY), 4, Math.round(6 * scaleY));
+      ctx.fillRect(x + 2 - legOffset, drawY + Math.round(10 * scaleY), 4, Math.round(6 * scaleY));
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x - 7 + legOffset, drawY + Math.round(14 * scaleY), 5, Math.round(3 * scaleY));
+      ctx.fillRect(x + 2 - legOffset, drawY + Math.round(14 * scaleY), 5, Math.round(3 * scaleY));
+    } else {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(x - 4 + legOffset, drawY + Math.round(9 * scaleY), 8, Math.round(9 * scaleY));
+      ctx.fillStyle = pantsColor;
+      ctx.fillRect(x - 3 + legOffset, drawY + Math.round(10 * scaleY), 6, Math.round(6 * scaleY));
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(dir === 2 ? x - 5 : x - 1, drawY + Math.round(14 * scaleY), 6, Math.round(3 * scaleY));
+    }
+
+    // Body / Tunic with crisp dark outline
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x - 9, drawY - Math.round(4 * scaleY), 18, Math.round(16 * scaleY));
+    ctx.fillStyle = robeColor;
+    ctx.fillRect(x - 8, drawY - Math.round(3 * scaleY), 16, Math.round(14 * scaleY));
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(x - 8, drawY + Math.round(5 * scaleY), 16, Math.round(2.5 * scaleY));
+
+    // Archetype body details & props
+    if (rawSprite === 'GUARD') {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(x - 7, drawY - Math.round(1 * scaleY), 14, Math.round(6 * scaleY));
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(x - 3, drawY - Math.round(1 * scaleY), 6, Math.round(11 * scaleY));
+      // Guard Spear
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x + 9, drawY - 14, 2, 26);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(x + 8.5, drawY - 19, 3, 6);
+    } else if (rawSprite === 'BLACKSMITH') {
+      // Thick leather apron & hammer
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(x - 5, drawY - 1, 10, 12);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x + 8, drawY - 4, 5, 4);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x + 9, drawY, 2, 9);
+    } else if (rawSprite === 'INNKEEPER') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x - 5, drawY + 2, 10, 9);
+      ctx.fillStyle = '#b45309'; // Wooden tavern mug
+      ctx.fillRect(x + 7, drawY + 2, 4, 5);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(x + 7, drawY + 1, 4, 1.5);
+    } else if (rawSprite === 'ELDER') {
+      // Crystal walking staff
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x + 9, drawY - 10, 2, 22);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(x + 8, drawY - 13, 4, 4);
+    } else if (rawSprite === 'SCHOLAR') {
+      // Leather tome tucked at hip
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(x - 10, drawY + 2, 4, 6);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(x - 9, drawY + 3, 2, 3);
+    }
+
+    // Head with crisp dark outline
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(x - 7, drawY - Math.round(16 * scaleY), 14, Math.round(14 * scaleY));
+    ctx.fillStyle = skinColor;
+    ctx.fillRect(x - 6, drawY - Math.round(15 * scaleY), 12, Math.round(12 * scaleY));
+
+    // Hair / Helmet / Hats
+    if (rawSprite === 'GUARD') {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(x - 7, drawY - Math.round(18 * scaleY), 14, Math.round(8 * scaleY));
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 2, drawY - Math.round(23 * scaleY), 4, Math.round(6 * scaleY));
+    } else if (rawSprite === 'MERCHANT') {
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(x - 8, drawY - 19, 16, 6);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x + 4, drawY - 23, 3, 5);
+    } else if (rawSprite === 'BLACKSMITH') {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(x - 7, drawY - 17, 14, 4);
+    } else if (rawSprite === 'PIRATE') {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x - 9, drawY - 18, 18, 4);
+      ctx.fillRect(x - 5, drawY - 21, 10, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x - 1, drawY - 20, 2, 2);
+    } else {
+      ctx.fillStyle = hairColor;
+      ctx.fillRect(x - 7, drawY - Math.round(18 * scaleY), 14, Math.round(6 * scaleY));
+      if (dir === 2) {
+        ctx.fillRect(x - 8, drawY - Math.round(16 * scaleY), 3, Math.round(8 * scaleY));
+      } else if (dir === 3) {
+        ctx.fillRect(x + 5, drawY - Math.round(16 * scaleY), 3, Math.round(8 * scaleY));
+      } else if (dir === 0) {
+        ctx.fillRect(x - 7, drawY - Math.round(14 * scaleY), 3, Math.round(6 * scaleY));
+        ctx.fillRect(x + 4, drawY - Math.round(14 * scaleY), 3, Math.round(6 * scaleY));
+      }
+      if (rawSprite === 'ELF') {
+        ctx.fillStyle = skinColor;
+        ctx.fillRect(x - 8, drawY - 11, 2, 2);
+        ctx.fillRect(x + 6, drawY - 11, 2, 2);
+      }
+    }
+
+    // Expressive eyes & facial hair
+    if (dir !== 1) {
+      const drawNpcEye = (ex: number, ey: number) => {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(ex, ey, 2.5, 2.5 * scaleY);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(ex + 0.5, ey + 0.5, 1.8, 1.8 * scaleY);
+      };
+      const ey = drawY - Math.round(10 * scaleY);
+      if (dir === 0) {
+        drawNpcEye(x - 4.2, ey);
+        drawNpcEye(x + 1.8, ey);
+        if (rawSprite === 'ELDER') {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(x - 4, drawY - Math.round(6 * scaleY), 8, Math.round(7 * scaleY));
+        } else if (rawSprite === 'BLACKSMITH') {
+          ctx.fillStyle = '#451a03';
+          ctx.fillRect(x - 4, drawY - 6, 8, 4);
+        } else if (rawSprite === 'SCHOLAR') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(x - 5, ey, 3.5, 2);
+          ctx.fillRect(x + 1.5, ey, 3.5, 2);
+        }
+      } else if (dir === 2) {
+        drawNpcEye(x - 4.5, ey);
+      } else if (dir === 3) {
+        drawNpcEye(x + 2, ey);
+      }
+    }
+
+    if (rawSprite === 'NOBLE') {
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(x - 4, drawY - Math.round(21 * scaleY), 8, Math.round(3.5 * scaleY));
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(x - 1, drawY - Math.round(20 * scaleY), 2, Math.round(2 * scaleY));
+    }
+  }
+
+  // Name Tag & Chat Prompt Bubble when facing player
+  if (isPlayerFacing) {
+    // Glowing Speech Bubble Indicator
+    const bubbleY = drawY - 28;
+    const bubblePulse = Math.sin(timestamp * 0.008) * 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(screenX - 12, bubbleY + bubblePulse, 24, 14, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Little pointer triangle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(screenX - 3, bubbleY + 14 + bubblePulse);
+    ctx.lineTo(screenX, bubbleY + 18 + bubblePulse);
+    ctx.lineTo(screenX + 3, bubbleY + 14 + bubblePulse);
+    ctx.fill();
+
+    // 3 animated speech dots
+    ctx.fillStyle = '#0284c7';
+    const dotPhase = Math.floor((timestamp / 200) % 3);
+    for (let i = 0; i < 3; i++) {
+      const dotY = bubbleY + 7 + bubblePulse - (i === dotPhase ? 2 : 0);
+      ctx.beginPath();
+      ctx.arc(screenX - 5 + i * 5, dotY, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+}
