@@ -177,11 +177,11 @@ export const dungeonFinal: DungeonArea = {
         y: 10,
         type: 'boss_final',
         isMiniBoss: true,
-        stats: { hp: 1600, maxHp: 1600, mp: 250, maxMp: 250, sp: 0, maxSp: 100, batPwr: 50, def: 20, magDef: 28, mBlock: 24, vel: 16, vigor: 34, magPwr: 40, mov: 3, for: 34, int: 40 },
+        stats: { hp: 8400, maxHp: 8400, mp: 320, maxMp: 320, sp: 0, maxSp: 100, batPwr: 92, def: 50, magDef: 56, mBlock: 32, vel: 21, vigor: 58, magPwr: 78, mov: 3, for: 58, int: 78 },
         weapon: WEAPONS.espada_flamejante,
         emoji: '',
-        goldReward: 2500,
-        expReward: 3000
+        goldReward: 3500,
+        expReward: 4200
       }
     },
     {
@@ -226,11 +226,11 @@ export const dungeonFinal: DungeonArea = {
         y: 9,
         type: 'boss_final',
         isBoss: true,
-        stats: { hp: 2800, maxHp: 2800, mp: 400, maxMp: 400, sp: 0, maxSp: 100, batPwr: 56, def: 22, magDef: 32, mBlock: 26, vel: 18, vigor: 36, magPwr: 48, mov: 3, for: 36, int: 48 },
+        stats: { hp: 11500, maxHp: 11500, mp: 500, maxMp: 500, sp: 0, maxSp: 100, batPwr: 105, def: 56, magDef: 64, mBlock: 36, vel: 24, vigor: 68, magPwr: 90, mov: 3, for: 68, int: 90 },
         weapon: WEAPONS.espada_flamejante,
         emoji: '',
-        goldReward: 5000,
-        expReward: 5000
+        goldReward: 7500,
+        expReward: 8500
       }
     }
   ]

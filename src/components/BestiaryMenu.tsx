@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { BESTIARY_CATALOG, BestiaryEntry } from '../utils/bestiaryData';
 import { EnemyPortrait } from './HeroPortrait';
 import { soundFX } from '../utils/audio';
+import { useDeviceMode } from '../context/DeviceModeContext';
 
 interface BestiaryMenuProps {
   onBack: () => void;
@@ -11,6 +12,7 @@ interface BestiaryMenuProps {
 type BestiaryCategory = 'TODOS' | 'COMUNS' | 'CHEFES' | 'LENDARIOS';
 
 export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
+  const { isMobile } = useDeviceMode();
   const [activeCategory, setActiveCategory] = useState<BestiaryCategory>('TODOS');
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
 
@@ -92,31 +94,33 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
   return (
     <div
       id="ff6_bestiary_screen"
-      className="absolute inset-0 rounded-lg border-2 border-slate-300 p-3 md:p-5 z-40 flex flex-col font-mono uppercase font-black overflow-hidden shadow-2xl"
+      className="absolute inset-0 rounded-lg border-2 border-slate-300 p-2.5 sm:p-3 md:p-5 z-40 flex flex-col font-mono uppercase font-black overflow-hidden shadow-2xl"
       style={{
         background: 'linear-gradient(to bottom, #1d2b7a 0%, #0d1645 50%, #050824 100%)',
       }}
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between border-b border-blue-400/40 pb-2.5 mb-2.5 shrink-0">
-        <button
-          id="ff6_bestiary_back_btn"
-          onClick={() => {
-            soundFX.playCancel();
-            onBack();
-          }}
-          className="text-yellow-400 hover:text-white font-mono font-black text-lg md:text-xl flex items-center gap-2 cursor-pointer transition-colors"
-        >
-          <span>◄</span>
-          <span>VOLTAR</span>
-        </button>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-blue-400/40 pb-2 mb-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            id="ff6_bestiary_back_btn"
+            onClick={() => {
+              soundFX.playCancel();
+              onBack();
+            }}
+            className="min-h-[38px] text-yellow-400 hover:text-white font-mono font-black text-base sm:text-lg md:text-xl flex items-center gap-2 cursor-pointer transition-colors px-1"
+          >
+            <span>◄</span>
+            <span>VOLTAR</span>
+          </button>
 
-        <div className="text-white text-xl md:text-2xl font-black uppercase tracking-wider">
-          BESTIARIO
+          <div className="text-white text-base sm:text-xl md:text-2xl font-black uppercase tracking-wider">
+            BESTIARIO
+          </div>
         </div>
 
         {/* Category Tabs */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto custom-scrollbar pb-0.5 sm:pb-0">
           {categories.map(cat => {
             const isCatActive = activeCategory === cat;
             return (
@@ -128,10 +132,10 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
                   setActiveCategory(cat);
                   setSelectedIndex(0);
                 }}
-                className={`px-3 py-1 rounded text-sm md:text-base font-black transition-colors cursor-pointer ${
+                className={`min-h-[38px] px-2.5 sm:px-3 py-1 rounded text-xs sm:text-sm md:text-base font-black transition-colors cursor-pointer shrink-0 ${
                   isCatActive
                     ? 'bg-blue-600 text-yellow-300 border border-yellow-400'
-                    : 'text-slate-300 hover:text-white hover:bg-blue-900/50'
+                    : 'text-slate-300 hover:text-white hover:bg-blue-900/50 border border-transparent'
                 }`}
               >
                 {cat}
@@ -142,11 +146,21 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 grid grid-cols-12 gap-3 min-h-0 overflow-hidden">
+      <div
+        className={`flex-1 min-h-0 ${
+          isMobile
+            ? 'flex flex-col gap-2 overflow-hidden'
+            : 'flex flex-col md:grid md:grid-cols-12 gap-3 overflow-hidden'
+        }`}
+      >
         {/* Left Column: Simple Enemy List */}
         <div
           id="ff6_bestiary_enemy_list"
-          className="col-span-4 rounded border border-blue-500/40 p-2 bg-black/40 flex flex-col gap-1.5 overflow-y-auto custom-scrollbar"
+          className={`${
+            isMobile
+              ? 'max-h-[25dvh] shrink-0'
+              : 'max-h-[26dvh] md:max-h-none md:col-span-4 shrink-0 md:shrink'
+          } rounded border border-blue-500/40 p-1.5 sm:p-2 bg-black/40 flex flex-col gap-1 sm:gap-1.5 overflow-y-auto custom-scrollbar`}
         >
           {filteredCatalog.map((enemy, idx) => {
             const isSelected = selectedIndex === idx;
@@ -159,19 +173,19 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
                   soundFX.playCursor();
                   setSelectedIndex(idx);
                 }}
-                className={`w-full flex items-center gap-2 px-2.5 py-2 rounded text-left transition-colors cursor-pointer text-sm md:text-base ${
+                className={`w-full min-h-[38px] flex items-center gap-2 px-2.5 py-1.5 sm:py-2 rounded text-left transition-colors cursor-pointer text-xs sm:text-sm md:text-base ${
                   isSelected
                     ? 'bg-blue-600 text-white font-black'
                     : 'text-slate-300 hover:text-white hover:bg-white/10'
                 }`}
               >
-                <span className="w-4 shrink-0 text-yellow-400 text-base">
+                <span className="w-4 shrink-0 text-yellow-400 text-sm sm:text-base">
                   {isSelected ? '►' : ' '}
                 </span>
                 <span className="truncate flex-1 font-bold">
                   {enemy.name}
                 </span>
-                <span className="text-xs md:text-sm text-cyan-300 shrink-0 font-normal">
+                <span className="text-[11px] sm:text-xs md:text-sm text-cyan-300 shrink-0 font-normal">
                   HP {enemy.hp}
                 </span>
               </button>
@@ -183,29 +197,31 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
         {selectedEnemy && (
           <div
             id="ff6_bestiary_dossier"
-            className="col-span-8 rounded border border-blue-500/40 p-3.5 bg-black/40 flex flex-col justify-between overflow-y-auto custom-scrollbar gap-3 text-sm md:text-base"
+            className={`${
+              isMobile ? 'flex-1 min-h-0' : 'flex-1 min-h-0 md:col-span-8'
+            } rounded border border-blue-500/40 p-2.5 sm:p-3.5 bg-black/40 flex flex-col justify-between overflow-y-auto custom-scrollbar gap-2.5 sm:gap-3 text-xs sm:text-sm md:text-base`}
           >
             {/* Header: Portrait + Basic Identity */}
-            <div className="flex items-center gap-3.5 pb-2.5 border-b border-blue-400/30">
-              <div className="w-20 h-20 md:w-24 md:h-24 shrink-0 rounded border border-slate-400 bg-slate-950 p-1">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 pb-2 sm:pb-2.5 border-b border-blue-400/30">
+              <div className="w-14 h-14 sm:w-20 sm:h-20 md:w-24 md:h-24 shrink-0 rounded border border-slate-400 bg-slate-950 p-1">
                 <EnemyPortrait enemyType={selectedEnemy.id} emoji={selectedEnemy.emoji} className="w-full h-full" />
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-xl md:text-2xl font-black text-white truncate">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-base sm:text-xl md:text-2xl font-black text-white truncate">
                     {selectedEnemy.name}
                   </span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-blue-950 border border-blue-400 text-yellow-300 shrink-0">
+                  <span className="text-[10px] sm:text-xs px-2 py-0.5 rounded bg-blue-950 border border-blue-400 text-yellow-300 shrink-0">
                     {selectedEnemy.category}
                   </span>
                 </div>
 
-                <div className="text-yellow-400 text-sm md:text-base mt-1 font-normal truncate">
+                <div className="text-yellow-400 text-xs sm:text-sm md:text-base mt-0.5 sm:mt-1 font-normal truncate">
                   * {selectedEnemy.subtitle} *
                 </div>
 
-                <div className="flex items-center gap-5 text-sm md:text-base text-cyan-300 mt-1.5 font-normal">
+                <div className="flex items-center gap-4 sm:gap-5 text-xs sm:text-sm md:text-base text-cyan-300 mt-1 font-normal">
                   <span>EXP: {selectedEnemy.exp}</span>
                   <span>OURO: {selectedEnemy.gold} GP</span>
                 </div>
@@ -213,35 +229,35 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
             </div>
 
             {/* Stats Row */}
-            <div className="grid grid-cols-6 gap-2 bg-black/50 p-2.5 rounded border border-slate-700 text-center">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 bg-black/50 p-2 sm:p-2.5 rounded border border-slate-700 text-center">
               <div>
-                <div className="text-slate-400 text-xs md:text-sm">HP</div>
-                <div className="text-green-400 font-bold text-base md:text-lg">{selectedEnemy.hp}</div>
+                <div className="text-slate-400 text-[11px] sm:text-xs md:text-sm">HP</div>
+                <div className="text-green-400 font-bold text-sm sm:text-base md:text-lg">{selectedEnemy.hp}</div>
               </div>
               <div>
-                <div className="text-slate-400 text-xs md:text-sm">MP</div>
-                <div className="text-cyan-400 font-bold text-base md:text-lg">{selectedEnemy.mp}</div>
+                <div className="text-slate-400 text-[11px] sm:text-xs md:text-sm">MP</div>
+                <div className="text-cyan-400 font-bold text-sm sm:text-base md:text-lg">{selectedEnemy.mp}</div>
               </div>
               <div>
-                <div className="text-slate-400 text-xs md:text-sm">ATK</div>
-                <div className="text-yellow-400 font-bold text-base md:text-lg">{selectedEnemy.attack}</div>
+                <div className="text-slate-400 text-[11px] sm:text-xs md:text-sm">ATK</div>
+                <div className="text-yellow-400 font-bold text-sm sm:text-base md:text-lg">{selectedEnemy.attack}</div>
               </div>
               <div>
-                <div className="text-slate-400 text-xs md:text-sm">DEF</div>
-                <div className="text-white font-bold text-base md:text-lg">{selectedEnemy.defense}</div>
+                <div className="text-slate-400 text-[11px] sm:text-xs md:text-sm">DEF</div>
+                <div className="text-white font-bold text-sm sm:text-base md:text-lg">{selectedEnemy.defense}</div>
               </div>
               <div>
-                <div className="text-slate-400 text-xs md:text-sm">M.DEF</div>
-                <div className="text-purple-300 font-bold text-base md:text-lg">{selectedEnemy.magDef}</div>
+                <div className="text-slate-400 text-[11px] sm:text-xs md:text-sm">M.DEF</div>
+                <div className="text-purple-300 font-bold text-sm sm:text-base md:text-lg">{selectedEnemy.magDef}</div>
               </div>
               <div>
-                <div className="text-slate-400 text-xs md:text-sm">VEL</div>
-                <div className="text-orange-400 font-bold text-base md:text-lg">{selectedEnemy.speed}</div>
+                <div className="text-slate-400 text-[11px] sm:text-xs md:text-sm">VEL</div>
+                <div className="text-orange-400 font-bold text-sm sm:text-base md:text-lg">{selectedEnemy.speed}</div>
               </div>
             </div>
 
             {/* Info Lines */}
-            <div className="flex flex-col gap-1.5 text-sm md:text-base">
+            <div className="flex flex-col gap-1 sm:gap-1.5 text-xs sm:text-sm md:text-base">
               <div>
                 <span className="text-yellow-400 font-black">HABITAT: </span>
                 <span className="text-slate-200 font-normal">{selectedEnemy.habitat}</span>
@@ -257,17 +273,17 @@ export const BestiaryMenu: React.FC<BestiaryMenuProps> = ({ onBack }) => {
             </div>
 
             {/* Sarcastic Lore Description */}
-            <div className="bg-blue-950/60 p-3 rounded border border-blue-500/30 flex flex-col gap-1.5">
-              <div className="text-yellow-400 text-sm md:text-base font-bold">
+            <div className="bg-blue-950/60 p-2.5 sm:p-3 rounded border border-blue-500/30 flex flex-col gap-1 sm:gap-1.5">
+              <div className="text-yellow-400 text-xs sm:text-sm md:text-base font-bold">
                 ► RELATORIO DE BATALHA:
               </div>
-              <p className="text-slate-100 text-sm md:text-base leading-relaxed font-normal">
+              <p className="text-slate-100 text-xs sm:text-sm md:text-base leading-relaxed font-normal">
                 {selectedEnemy.sarcasticLore}
               </p>
             </div>
 
             {/* Parody Battle Tip */}
-            <div className="bg-black/40 p-2.5 rounded border border-amber-600/40 flex items-start gap-2 text-sm md:text-base">
+            <div className="bg-black/40 p-2 sm:p-2.5 rounded border border-amber-600/40 flex items-start gap-2 text-xs sm:text-sm md:text-base">
               <span className="text-yellow-400 font-bold shrink-0">DICA:</span>
               <p className="text-amber-200/95 font-normal leading-snug">
                 {selectedEnemy.parodyTip}

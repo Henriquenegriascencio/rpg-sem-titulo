@@ -4,6 +4,7 @@ import { soundFX } from '../utils/audio';
 import { getDefaultHeroEquipment, calculateHeroFF6Stats } from '../utils/equipmentData';
 import { SPELLS_CATALOG, SpellDefinition, MagicCategory, canHeroLearnSpell, getMagicDotBadge, canHeroUseMagic } from '../utils/magicData';
 import { FF6MagicIcon } from './FF6Icons';
+import { useDeviceMode } from '../context/DeviceModeContext';
 
 export type ClerkEstablishmentType = 'SHOP' | 'TOOLSMITH' | 'INN' | 'HOUSE';
 
@@ -90,6 +91,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
   onRest,
   onClose
 }) => {
+  const { isMobile } = useDeviceMode();
   const initialTab = establishmentType === 'HOUSE' ? 'TALK' : 'BUY';
   const [activeTab, setActiveTab] = useState<'BUY' | 'SELL' | 'TALK' | 'EXIT'>(initialTab);
   const [hoveredCommand, setHoveredCommand] = useState<'BUY' | 'SELL' | 'TALK' | 'EXIT'>(initialTab);
@@ -338,27 +340,27 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
   const selectedSpell = filteredSpells[selectedSpellIndex] || filteredSpells[0];
   const currentHero = player.party[selectedHeroIndex] || player.party[0];
 
+  const isDialogueView = establishmentType === 'HOUSE' || activeTab === 'TALK';
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 md:p-4 bg-black/85 backdrop-blur-sm select-none font-mono">
-      <div className="w-full max-w-5xl flex flex-col gap-2.5">
+    <div className={`fixed inset-0 z-50 flex ${isMobile || establishmentType === 'HOUSE' ? 'items-end justify-center p-0 sm:pb-4 sm:px-4' : 'items-center justify-center p-2 md:p-4'} ${isDialogueView ? 'bg-transparent' : 'bg-black/85 backdrop-blur-sm'} select-none font-mono`}>
+      <div className={`w-full max-w-5xl flex flex-col ${isMobile ? 'gap-1.5 max-h-[92dvh] p-1.5' : 'gap-2.5'}`}>
         
         {/* ROW 1: Type / Category Left + Dialogue Message Right */}
-        <div className="flex gap-2.5 w-full">
-          {/* Top Left: Category Badge */}
-          <FF6Box id="clerk_category_box" className="w-36 md:w-52 h-14 md:h-16 items-center justify-center shrink-0">
+        <div className={`flex ${isMobile ? 'gap-1.5' : 'gap-2.5'} w-full`}>
+          <FF6Box id="clerk_category_box" className={`${isMobile ? 'w-24 h-11 px-2' : 'w-36 md:w-52 h-14 md:h-16'} items-center justify-center shrink-0`}>
             <span
-              className="text-[#00f0ff] text-lg md:text-2xl font-black tracking-wider drop-shadow-[1px_1px_0_#000]"
-              style={{ fontSize: '31px' }}
+              className={`text-[#00f0ff] ${isMobile ? 'text-xs sm:text-sm' : 'text-lg md:text-2xl'} font-black tracking-wider drop-shadow-[1px_1px_0_#000] truncate`}
+              style={isMobile ? undefined : { fontSize: '31px' }}
             >
               {categoryLabel}
             </span>
           </FF6Box>
 
-          {/* Top Right: Clerk Dialogue */}
-          <FF6Box id="clerk_dialogue_box" className="flex-1 h-14 md:h-16 items-center px-4 md:px-5">
+          <FF6Box id="clerk_dialogue_box" className={`flex-1 ${isMobile ? 'h-11 px-2.5' : 'h-14 md:h-16 px-4 md:px-5'} items-center min-w-0`}>
             <span
-              className="text-white text-sm md:text-lg font-bold tracking-wide truncate drop-shadow-[1px_1px_0_#000]"
-              style={{ fontSize: '31px' }}
+              className={`text-white ${isMobile ? 'text-xs' : 'text-sm md:text-lg'} font-bold tracking-wide truncate drop-shadow-[1px_1px_0_#000]`}
+              style={isMobile ? undefined : { fontSize: '31px' }}
             >
               {dialogueText}
             </span>
@@ -366,48 +368,37 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
         </div>
 
         {/* ROW 2: Command Actions Left + Gold Display Right */}
-        <div className="flex gap-2.5 w-full">
-          {/* Middle Left: Command Menu */}
-          <FF6Box id="clerk_commands_box" className="flex-1 h-14 md:h-16 items-center px-4 md:px-6">
-            <div className="flex items-center gap-6 md:gap-12 text-sm md:text-lg font-black">
-              
-              {/* BUY / FORGE / REST Command */}
+        <div className={`flex ${isMobile ? 'gap-1.5' : 'gap-2.5'} w-full`}>
+          <FF6Box id="clerk_commands_box" className={`flex-1 ${isMobile ? 'h-12 px-2.5' : 'h-14 md:h-16 px-4 md:px-6'} items-center min-w-0`}>
+            <div className={`flex items-center w-full ${isMobile ? 'gap-3 text-xs overflow-x-auto flex-nowrap' : 'gap-6 md:gap-12 text-sm md:text-lg'} font-black`}>
               {establishmentType !== 'HOUSE' && (
                 <button
                   id="clerk_cmd_buy"
                   onClick={() => { soundFX.playSelect(); setActiveTab('BUY'); }}
                   onMouseEnter={() => setHoveredCommand('BUY')}
-                  className="flex items-center cursor-pointer text-white hover:text-cyan-200 transition-colors"
+                  className="flex items-center cursor-pointer text-white hover:text-cyan-200 transition-colors min-h-[40px] shrink-0 whitespace-nowrap"
                 >
                   <FF6Cursor active={activeTab === 'BUY' || hoveredCommand === 'BUY'} />
-                  <span
-                    className={activeTab === 'BUY' ? 'text-white' : 'text-slate-300'}
-                    style={{ fontSize: '31px' }}
-                  >
+                  <span className={activeTab === 'BUY' ? 'text-white' : 'text-slate-300'} style={isMobile ? undefined : { fontSize: '31px' }}>
                     {buyActionLabel}
                   </span>
                 </button>
               )}
 
-              {/* SELL Command */}
               {establishmentType !== 'INN' && establishmentType !== 'HOUSE' && (
                 <button
                   id="clerk_cmd_sell"
                   onClick={() => { soundFX.playSelect(); setActiveTab('SELL'); }}
                   onMouseEnter={() => setHoveredCommand('SELL')}
-                  className="flex items-center cursor-pointer text-white hover:text-cyan-200 transition-colors"
+                  className="flex items-center cursor-pointer text-white hover:text-cyan-200 transition-colors min-h-[40px] shrink-0 whitespace-nowrap"
                 >
                   <FF6Cursor active={activeTab === 'SELL' || hoveredCommand === 'SELL'} />
-                  <span
-                    className={activeTab === 'SELL' ? 'text-white' : 'text-slate-300'}
-                    style={{ fontSize: '31px', lineHeight: '15px' }}
-                  >
+                  <span className={activeTab === 'SELL' ? 'text-white' : 'text-slate-300'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                     VENDER
                   </span>
                 </button>
               )}
 
-              {/* TALK Command */}
               <button
                 id="clerk_cmd_talk"
                 onClick={() => {
@@ -418,41 +409,33 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                   setDialogueText(dialogues[nextIdx]);
                 }}
                 onMouseEnter={() => setHoveredCommand('TALK')}
-                className="flex items-center cursor-pointer text-white hover:text-cyan-200 transition-colors"
+                className="flex items-center cursor-pointer text-white hover:text-cyan-200 transition-colors min-h-[40px] shrink-0 whitespace-nowrap"
               >
                 <FF6Cursor active={activeTab === 'TALK' || hoveredCommand === 'TALK'} />
-                <span
-                  className={activeTab === 'TALK' ? 'text-white' : 'text-slate-300'}
-                  style={{ fontSize: '31px' }}
-                >
+                <span className={activeTab === 'TALK' ? 'text-white' : 'text-slate-300'} style={isMobile ? undefined : { fontSize: '31px' }}>
                   CONVERSAR
                 </span>
               </button>
 
-              {/* EXIT Command */}
               <button
                 id="clerk_cmd_exit"
                 onClick={() => { soundFX.playCancel(); onClose(); }}
                 onMouseEnter={() => setHoveredCommand('EXIT')}
-                className="flex items-center cursor-pointer text-white hover:text-red-300 transition-colors"
+                className="flex items-center cursor-pointer text-white hover:text-red-300 transition-colors min-h-[40px] shrink-0 whitespace-nowrap ml-auto"
               >
                 <FF6Cursor active={activeTab === 'EXIT' || hoveredCommand === 'EXIT'} />
-                <span
-                  className={activeTab === 'EXIT' ? 'text-white' : 'text-slate-300'}
-                  style={{ fontSize: '31px' }}
-                >
+                <span className={activeTab === 'EXIT' ? 'text-white' : 'text-slate-300'} style={isMobile ? undefined : { fontSize: '31px' }}>
                   SAIR
                 </span>
               </button>
             </div>
           </FF6Box>
 
-          {/* Middle Right: Gold Display */}
-          <FF6Box id="clerk_gold_box" className="w-48 md:w-64 h-14 md:h-16 items-center justify-between px-4 md:px-6 shrink-0">
-            <span className="text-slate-300 text-xs md:text-sm font-bold" style={{ fontSize: '31px' }}>GP:</span>
+          <FF6Box id="clerk_gold_box" className={`${isMobile ? 'w-24 h-12 px-2.5' : 'w-48 md:w-64 h-14 md:h-16 px-4 md:px-6'} items-center justify-between shrink-0`}>
+            <span className="text-slate-300 text-xs md:text-sm font-bold" style={isMobile ? undefined : { fontSize: '31px' }}>GP:</span>
             <span
-              className="text-yellow-300 text-base md:text-2xl font-mono font-black drop-shadow-[1px_1px_0_#000]"
-              style={{ fontSize: '31px', lineHeight: '15px' }}
+              className={`text-yellow-300 ${isMobile ? 'text-sm' : 'text-base md:text-2xl'} font-mono font-black drop-shadow-[1px_1px_0_#000]`}
+              style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}
             >
               {player.gold}
             </span>
@@ -460,14 +443,10 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
         </div>
 
         {/* ROW 3: Main Active Viewport Box */}
-        <FF6Box id="clerk_main_content_box" className="w-full h-96 md:h-[420px] p-4 md:p-6 overflow-hidden flex flex-col">
-          
-          {/* VIEW: SHOP BUY - ITENS E TOMOS MAGICOS */}
+        <FF6Box id="clerk_main_content_box" className={`w-full ${isMobile ? 'h-[60dvh] min-h-[260px] rounded-t-xl p-3' : 'h-96 md:h-[420px] p-4 md:p-6'} overflow-hidden flex flex-col`}>
           {activeTab === 'BUY' && establishmentType === 'SHOP' && (
             <div className="flex-1 flex flex-col h-full overflow-hidden">
-              
-              {/* Sub-Category Selector: ITENS vs MAGIAS */}
-              <div className="flex items-center gap-2 md:gap-3 pb-2 mb-2 border-b border-white/20 shrink-0 text-xs md:text-sm font-black">
+              <div className="flex items-center gap-2 md:gap-3 pb-2 mb-2 border-b border-white/20 shrink-0 text-xs md:text-sm font-black overflow-x-auto flex-nowrap">
                 <span className="text-slate-400 mr-1 hidden sm:inline">SECAO:</span>
                 <button
                   id="clerk_shop_sub_itens"
@@ -527,11 +506,11 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
               {/* Sub-View 1: ITENS */}
               {shopSubCategory === 'ITENS' && (
-                <div className="flex-1 flex flex-col md:flex-row gap-6 h-full overflow-hidden">
-                  <div className="w-full md:w-3/5 flex flex-col h-full overflow-y-auto pr-3 custom-scrollbar">
+                <div className={`flex-1 flex flex-col md:flex-row gap-3 md:gap-6 h-full ${isMobile ? 'overflow-y-auto custom-scrollbar' : 'overflow-hidden'}`}>
+                  <div className={`w-full md:w-3/5 flex flex-col ${isMobile ? 'max-h-[26dvh] shrink-0' : 'h-full'} overflow-y-auto pr-2 md:pr-3 custom-scrollbar`}>
                     <div className="text-xs md:text-sm text-cyan-300 pb-2 mb-2 border-b border-white/20 flex justify-between tracking-wider font-bold">
-                      <span style={{ fontSize: '31px', lineHeight: '15px' }}>ITEM</span>
-                      <span style={{ fontSize: '31px', lineHeight: '15px' }}>PRECO</span>
+                      <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>ITEM</span>
+                      <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>PRECO</span>
                     </div>
 
                     <div className="space-y-1">
@@ -547,16 +526,16 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                               setSelectedItemIndex(idx);
                             }}
                             onDoubleClick={() => handleBuyItemClick(item)}
-                            className={`flex items-center justify-between py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                            className={`flex items-center justify-between py-2 md:py-1.5 px-2 rounded cursor-pointer transition-colors min-h-[40px] ${
                               isSelected ? 'bg-white/20 text-white' : 'text-slate-200 hover:bg-white/10'
                             }`}
                           >
                             <div className="flex items-center min-w-0 mr-3">
                               <FF6Cursor active={isSelected} />
-                              <span className="text-sm md:text-lg font-black truncate">{item.name}</span>
+                              <span className="text-xs sm:text-sm md:text-lg font-black truncate">{item.name}</span>
                             </div>
 
-                            <span className={`text-sm md:text-lg font-mono font-black shrink-0 ${canAfford ? 'text-yellow-300' : 'text-slate-400'}`}>
+                            <span className={`text-xs sm:text-sm md:text-lg font-mono font-black shrink-0 ${canAfford ? 'text-yellow-300' : 'text-slate-400'}`}>
                               {item.price || 50} GP
                             </span>
                           </div>
@@ -566,36 +545,36 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                   </div>
 
                   {selectedItem && (
-                    <div className="w-full md:w-2/5 flex flex-col justify-between h-full pl-0 md:pl-4 md:border-l md:border-white/20">
-                      <div className="space-y-4">
+                    <div className={`w-full md:w-2/5 flex flex-col justify-between ${isMobile ? 'pt-2 border-t border-white/20 shrink-0' : 'h-full pl-0 md:pl-4 md:border-l md:border-white/20'}`}>
+                      <div className="space-y-2 md:space-y-4">
                         <div
-                          className="text-[#00f0ff] text-base md:text-xl font-black pb-2 border-b border-white/20"
-                          style={{ fontSize: '31px', lineHeight: '15px' }}
+                          className="text-[#00f0ff] text-sm sm:text-base md:text-xl font-black pb-1.5 md:pb-2 border-b border-white/20"
+                          style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}
                         >
                           {selectedItem.name}
                         </div>
 
                         <div
                           className="text-white text-xs md:text-sm leading-relaxed font-bold"
-                          style={{ fontSize: '31px', lineHeight: '30px' }}
+                          style={isMobile ? undefined : { fontSize: '31px', lineHeight: '30px' }}
                         >
                           {selectedItem.description || 'Item util para sobrevivencia nas jornadas.'}
                         </div>
 
-                        <div className="pt-2 text-xs md:text-sm text-slate-300 font-bold space-y-1">
+                        <div className="pt-1 md:pt-2 text-xs md:text-sm text-slate-300 font-bold space-y-1">
                           <div className="flex justify-between">
-                            <span style={{ fontSize: '31px', lineHeight: '15px' }}>POSSUI NO INVENTARIO:</span>
-                            <span className="text-white font-mono font-black" style={{ fontSize: '31px', lineHeight: '15px' }}>
+                            <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>POSSUI NO INVENTARIO:</span>
+                            <span className="text-white font-mono font-black" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                               {player.inventory?.items?.find(i => i.id === selectedItem.id)?.count || 0}
                             </span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-white/20 flex flex-col gap-2">
-                        <div className="flex justify-between items-center text-sm md:text-base">
-                          <span className="text-slate-300 font-bold" style={{ fontSize: '31px', lineHeight: '15px' }}>PRECO:</span>
-                          <span className="text-yellow-300 text-base md:text-xl font-mono font-black" style={{ fontSize: '31px', lineHeight: '15px' }}>
+                      <div className="pt-2 md:pt-3 border-t border-white/20 flex flex-col gap-2 mt-2 md:mt-0">
+                        <div className="flex justify-between items-center text-xs sm:text-sm md:text-base">
+                          <span className="text-slate-300 font-bold" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>PRECO:</span>
+                          <span className="text-yellow-300 text-sm sm:text-base md:text-xl font-mono font-black" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                             {selectedItem.price || 50} GP
                           </span>
                         </div>
@@ -604,7 +583,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                           id="clerk_buy_item_btn"
                           onClick={() => handleBuyItemClick(selectedItem)}
                           disabled={player.gold < (selectedItem.price || 50)}
-                          className={`w-full py-2.5 px-4 rounded-lg font-black text-sm md:text-base uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
+                          className={`w-full min-h-[44px] py-2.5 px-4 rounded-lg font-black text-xs sm:text-sm md:text-base uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
                             player.gold >= (selectedItem.price || 50)
                               ? 'bg-yellow-500 hover:bg-yellow-400 text-black border-yellow-200'
                               : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
@@ -620,9 +599,9 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
               {/* Sub-View 2: TOMOS MAGICOS */}
               {shopSubCategory === 'MAGIAS' && (
-                <div className="flex-1 flex flex-col md:flex-row gap-4 md:gap-6 h-full overflow-hidden">
+                <div className={`flex-1 flex flex-col md:flex-row gap-3 md:gap-6 h-full ${isMobile ? 'overflow-y-auto custom-scrollbar' : 'overflow-hidden'}`}>
                   {/* Left Column: Magic List */}
-                  <div className="w-full md:w-3/5 flex flex-col h-full overflow-y-auto pr-2 custom-scrollbar">
+                  <div className={`w-full md:w-3/5 flex flex-col ${isMobile ? 'max-h-[24dvh] shrink-0' : 'h-full'} overflow-y-auto pr-2 custom-scrollbar`}>
                     <div className="text-xs md:text-sm text-cyan-300 pb-1.5 mb-1.5 border-b border-white/20 flex justify-between tracking-wider font-bold">
                       <span>TOMO MAGICO</span>
                       <span>PRECO</span>
@@ -640,36 +619,36 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                               soundFX.playCursor();
                               setSelectedSpellIndex(idx);
                             }}
-                            className={`flex items-center justify-between py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                            className={`flex items-center justify-between py-2 md:py-1.5 px-2 rounded cursor-pointer transition-colors min-h-[40px] ${
                               isSelected ? 'bg-white/20 text-white' : 'text-slate-200 hover:bg-white/10'
                             }`}
                           >
-                            <div className="flex items-center gap-2 min-w-0 mr-2">
+                            <div className="flex items-center gap-1.5 md:gap-2 min-w-0 mr-2">
                               <FF6Cursor active={isSelected} />
-                              <FF6MagicIcon category={spell.category} element={spell.element} size={18} />
+                              <FF6MagicIcon category={spell.category} element={spell.element} size={isMobile ? 15 : 18} />
                               <span
-                                className="text-sm md:text-base font-black truncate"
-                                style={{ fontSize: '32px', lineHeight: '16px' }}
+                                className="text-xs sm:text-sm md:text-base font-black truncate"
+                                style={isMobile ? undefined : { fontSize: '32px', lineHeight: '16px' }}
                               >
                                 {spell.name}
                               </span>
                               <span
-                                className="text-[11px] md:text-xs text-cyan-300 font-mono font-bold"
-                                style={{ fontSize: '32px', lineHeight: '16px' }}
+                                className="text-[10px] md:text-xs text-cyan-300 font-mono font-bold shrink-0"
+                                style={isMobile ? undefined : { fontSize: '32px', lineHeight: '16px' }}
                               >
                                 {spell.cost} MP
                               </span>
                               <span
                                 className="text-[10px] md:text-xs text-amber-300 font-mono px-1.5 py-0.5 rounded bg-amber-950/60 border border-amber-500/40 font-bold shrink-0"
-                                style={{ fontSize: '32px', lineHeight: '16px' }}
+                                style={isMobile ? undefined : { fontSize: '32px', lineHeight: '16px' }}
                               >
                                 NV. {spell.requiredLevel}
                               </span>
                             </div>
 
                             <span
-                              className={`text-sm md:text-base font-mono font-black shrink-0 ${canAfford ? 'text-yellow-300' : 'text-slate-400'}`}
-                              style={{ fontSize: '32px', lineHeight: '16px' }}
+                              className={`text-xs sm:text-sm md:text-base font-mono font-black shrink-0 ${canAfford ? 'text-yellow-300' : 'text-slate-400'}`}
+                              style={isMobile ? undefined : { fontSize: '32px', lineHeight: '16px' }}
                             >
                               {spell.price} GP
                             </span>
@@ -681,52 +660,52 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
                   {/* Right Column: Spell Inspection & Hero Learning */}
                   {selectedSpell && (
-                    <div className="w-full md:w-2/5 flex flex-col justify-between h-full pl-0 md:pl-4 md:border-l md:border-white/20 overflow-hidden">
-                      <div className="flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-2">
+                    <div className={`w-full md:w-2/5 flex flex-col justify-between ${isMobile ? 'pt-2 border-t border-white/20 shrink-0' : 'h-full pl-0 md:pl-4 md:border-l md:border-white/20 overflow-hidden'}`}>
+                      <div className={`${isMobile ? 'space-y-2' : 'flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-2'}`}>
                         <div className="flex justify-between items-center border-b border-white/20 pb-1">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <FF6MagicIcon category={selectedSpell.category} element={selectedSpell.element} size={20} />
+                            <FF6MagicIcon category={selectedSpell.category} element={selectedSpell.element} size={isMobile ? 16 : 20} />
                             <span
-                              className="text-[#00f0ff] font-black truncate"
-                              style={{ fontSize: '26px', lineHeight: '18px' }}
+                              className="text-[#00f0ff] text-sm md:text-lg font-black truncate"
+                              style={isMobile ? undefined : { fontSize: '26px', lineHeight: '18px' }}
                             >
                               {selectedSpell.name}
                             </span>
                           </div>
                           <span
-                            className="text-yellow-300 font-mono font-black shrink-0 ml-1"
-                            style={{ fontSize: '24px', lineHeight: '18px' }}
+                            className="text-yellow-300 text-xs sm:text-sm md:text-base font-mono font-black shrink-0 ml-1"
+                            style={isMobile ? undefined : { fontSize: '24px', lineHeight: '18px' }}
                           >
                             {selectedSpell.price} GP
                           </span>
                         </div>
 
                         <div
-                          className="text-white leading-snug font-bold"
-                          style={{ fontSize: '20px', lineHeight: '18px' }}
+                          className="text-white text-xs md:text-sm leading-snug font-bold"
+                          style={isMobile ? undefined : { fontSize: '20px', lineHeight: '18px' }}
                         >
                           {selectedSpell.desc}
                         </div>
 
-                        <div className="flex items-center gap-2 text-xs flex-wrap">
-                          <span className="text-slate-300 font-bold" style={{ fontSize: '20px', lineHeight: '16px' }}>NIVEL MINIMO:</span>
+                        <div className="flex items-center gap-2 text-[11px] md:text-xs flex-wrap">
+                          <span className="text-slate-300 font-bold" style={isMobile ? undefined : { fontSize: '20px', lineHeight: '16px' }}>NIVEL MINIMO:</span>
                           <span
                             className="text-amber-300 font-mono font-black"
-                            style={{ fontSize: '20px', lineHeight: '16px' }}
+                            style={isMobile ? undefined : { fontSize: '20px', lineHeight: '16px' }}
                           >
                             NV. {selectedSpell.requiredLevel}
                           </span>
                           <span className="text-slate-400">|</span>
-                          <span className="text-slate-300 font-bold" style={{ fontSize: '20px', lineHeight: '16px' }}>CUSTO MP:</span>
+                          <span className="text-slate-300 font-bold" style={isMobile ? undefined : { fontSize: '20px', lineHeight: '16px' }}>CUSTO MP:</span>
                           <span
                             className="text-cyan-300 font-mono font-black"
-                            style={{ fontSize: '20px', lineHeight: '16px' }}
+                            style={isMobile ? undefined : { fontSize: '20px', lineHeight: '16px' }}
                           >
                             {selectedSpell.cost} MP
                           </span>
                         </div>
 
-                        <div className="text-cyan-300 font-bold pt-0.5" style={{ fontSize: '20px', lineHeight: '16px' }}>
+                        <div className="text-cyan-300 text-[11px] md:text-xs font-bold pt-0.5" style={isMobile ? undefined : { fontSize: '20px', lineHeight: '16px' }}>
                           ENSINAR AO HEROI:
                         </div>
 
@@ -761,15 +740,15 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                   soundFX.playCursor();
                                   setSelectedHeroIndex(idx);
                                 }}
-                                style={{ fontSize: '20px', lineHeight: '16px' }}
-                                className={`w-full py-1 px-2 rounded border text-left flex items-center justify-between transition-colors cursor-pointer ${
+                                style={isMobile ? undefined : { fontSize: '20px', lineHeight: '16px' }}
+                                className={`w-full min-h-[38px] py-1.5 px-2 rounded border text-left text-[11px] md:text-xs flex items-center justify-between transition-colors cursor-pointer ${
                                   isHeroSelected
                                     ? 'bg-cyan-500 text-black border-cyan-200 font-black'
                                     : 'bg-black/40 text-slate-200 border-white/20 hover:bg-white/10'
                                 }`}
                               >
                                 <span className="font-bold truncate">{hero.name} - Nv. {heroLevel} {hero.heroClass}</span>
-                                <span className={`font-mono ${statusColor} font-bold shrink-0 ml-1`}>
+                                <span className={`font-mono ${isHeroSelected && !alreadyLearned && !isLevelBlocked && learnCheck.allowed ? 'text-green-900' : statusColor} font-bold shrink-0 ml-1`}>
                                   {statusText}
                                 </span>
                               </button>
@@ -778,7 +757,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="pt-2 border-t border-white/20 shrink-0 mt-1.5">
+                      <div className="pt-2 border-t border-white/20 shrink-0 mt-2">
                         {(() => {
                           const targetHero = player.party[selectedHeroIndex] || player.party[0];
                           const targetSkills = targetHero?.skills && targetHero.skills.length > 0 ? targetHero.skills : (targetHero?.magics || []);
@@ -799,8 +778,8 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                 }
                               }}
                               disabled={!canBuy}
-                              style={{ fontSize: '24px', lineHeight: '18px' }}
-                              className={`w-full py-2 px-3 rounded-lg font-black uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
+                              style={isMobile ? undefined : { fontSize: '24px', lineHeight: '18px' }}
+                              className={`w-full min-h-[44px] py-2 px-3 rounded-lg font-black text-xs sm:text-sm uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
                                 canBuy
                                   ? 'bg-yellow-500 hover:bg-yellow-400 text-black border-yellow-200 shadow-md'
                                   : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
@@ -831,8 +810,8 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
             <div className="flex-1 flex flex-col h-full overflow-hidden">
               
               {/* Category Filter Bar */}
-              <div className="flex items-center gap-1.5 md:gap-3 pb-2 mb-2 border-b border-white/20 overflow-x-auto text-xs md:text-sm font-black shrink-0">
-                <span className="text-slate-400 mr-1 hidden sm:inline">CATEGORIA:</span>
+              <div className="flex items-center flex-nowrap gap-1.5 md:gap-3 pb-2 mb-2 border-b border-white/20 overflow-x-auto text-xs md:text-sm font-black shrink-0 custom-scrollbar">
+                <span className="text-slate-400 mr-1 hidden sm:inline shrink-0">CATEGORIA:</span>
                 {(['TODOS', 'ARMAS', 'ESCUDOS', 'ARMADURAS', 'ELMOS'] as ForgeCategory[]).map(cat => {
                   const isCatSelected = forgeCategory === cat;
                   return (
@@ -843,7 +822,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                         setForgeCategory(cat);
                         setSelectedForgeIndex(0);
                       }}
-                      className={`px-2.5 py-1 rounded transition-colors uppercase cursor-pointer ${
+                      className={`px-2.5 py-1.5 min-h-[36px] rounded transition-colors uppercase cursor-pointer shrink-0 whitespace-nowrap ${
                         isCatSelected
                           ? 'bg-cyan-500 text-black font-black border border-cyan-200 shadow-sm'
                           : 'bg-black/40 text-slate-300 border border-white/10 hover:bg-white/10'
@@ -856,10 +835,10 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
               </div>
 
               {/* Two-Column List & Inspection Panel */}
-              <div className="flex-1 flex flex-col md:flex-row gap-4 md:gap-6 h-full overflow-hidden">
+              <div className={`flex-1 flex flex-col md:flex-row gap-3 md:gap-6 h-full ${isMobile ? 'overflow-y-auto custom-scrollbar' : 'overflow-hidden'}`}>
                 
                 {/* Left Column: Forge Catalog */}
-                <div className="w-full md:w-3/5 flex flex-col h-full overflow-y-auto pr-2 custom-scrollbar">
+                <div className={`w-full md:w-3/5 flex flex-col ${isMobile ? 'max-h-[24dvh] shrink-0' : 'h-full'} overflow-y-auto pr-2 custom-scrollbar`}>
                   <div className="text-xs md:text-sm text-cyan-300 pb-1.5 mb-1.5 border-b border-white/20 flex justify-between tracking-wider font-bold">
                     <span>EQUIPAMENTO DA FORJA</span>
                     <span>PRECO</span>
@@ -889,22 +868,22 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                 handleBuyEquipmentClick(entry.data, true);
                               }
                             }}
-                            className={`flex items-center justify-between py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                            className={`flex items-center justify-between py-2 md:py-1.5 px-2 rounded cursor-pointer transition-colors min-h-[40px] ${
                               isSelected ? 'bg-white/20 text-white' : 'text-slate-200 hover:bg-white/10'
                             }`}
                           >
                             <div className="flex items-center min-w-0 mr-2">
                               <FF6Cursor active={isSelected} />
-                              <span className="text-xs md:text-sm text-cyan-400 font-bold mr-1.5 px-1 bg-black/40 rounded border border-cyan-500/30 shrink-0">
+                              <span className="text-[10px] md:text-sm text-cyan-400 font-bold mr-1.5 px-1 bg-black/40 rounded border border-cyan-500/30 shrink-0">
                                 {entry.slotLabel}
                               </span>
-                              <span className="text-sm md:text-base font-black truncate">{entry.name}</span>
+                              <span className="text-xs sm:text-sm md:text-base font-black truncate">{entry.name}</span>
                               <span className="ml-2 text-xs text-slate-300 font-mono font-bold hidden sm:inline">
                                 {entry.statSummary}
                               </span>
                             </div>
 
-                            <span className={`text-sm md:text-base font-mono font-black shrink-0 ${canAfford ? 'text-yellow-300' : 'text-slate-400'}`}>
+                            <span className={`text-xs sm:text-sm md:text-base font-mono font-black shrink-0 ${canAfford ? 'text-yellow-300' : 'text-slate-400'}`}>
                               {entry.price} GP
                             </span>
                           </div>
@@ -916,13 +895,13 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
                 {/* Right Column: Hero Destination & Live Stat Fitting Comparison */}
                 {selectedForgeEntry && (
-                  <div className="w-full md:w-2/5 flex flex-col justify-between h-full pl-0 md:pl-4 md:border-l md:border-white/20 overflow-y-auto custom-scrollbar">
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between pb-1 border-b border-white/20">
-                        <span className="text-[#00f0ff] text-base md:text-lg font-black truncate">
+                  <div className={`w-full md:w-2/5 flex flex-col justify-between ${isMobile ? 'pt-2 border-t border-white/20 shrink-0' : 'h-full pl-0 md:pl-4 md:border-l md:border-white/20 overflow-y-auto custom-scrollbar'}`}>
+                    <div className="space-y-2 md:space-y-2.5">
+                      <div className="flex items-center justify-between pb-1 border-b border-white/20 gap-2">
+                        <span className="text-[#00f0ff] text-sm sm:text-base md:text-lg font-black truncate">
                           {selectedForgeEntry.name}
                         </span>
-                        <span className="text-xs text-yellow-400 font-black px-1.5 py-0.5 bg-black/50 rounded border border-yellow-400/40">
+                        <span className="text-[10px] md:text-xs text-yellow-400 font-black px-1.5 py-0.5 bg-black/50 rounded border border-yellow-400/40 shrink-0">
                           {selectedForgeEntry.slotLabel}
                         </span>
                       </div>
@@ -940,7 +919,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
                       {/* Hero Destination Selector */}
                       <div className="pt-1">
-                        <div className="text-xs text-cyan-300 mb-1.5 font-bold" style={{ fontSize: '20px' }}>HEROI DESTINO:</div>
+                        <div className="text-[11px] md:text-xs text-cyan-300 mb-1.5 font-bold" style={isMobile ? undefined : { fontSize: '20px' }}>HEROI DESTINO:</div>
                         <div className="grid grid-cols-2 gap-1.5">
                           {player.party.map((hero, idx) => {
                             const isHeroSelected = selectedHeroIndex === idx;
@@ -951,14 +930,14 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                   soundFX.playCursor();
                                   setSelectedHeroIndex(idx);
                                 }}
-                                className={`p-1.5 rounded border text-left flex flex-col cursor-pointer transition-colors ${
+                                className={`p-1.5 min-h-[40px] rounded border text-left flex flex-col justify-center cursor-pointer transition-colors ${
                                   isHeroSelected
                                     ? 'bg-cyan-500 text-black border-cyan-200 font-black'
                                     : 'bg-black/40 text-slate-200 border-white/20 hover:bg-white/10'
                                 }`}
                               >
-                                <span className="text-xs md:text-sm font-bold truncate" style={{ fontSize: '25px', lineHeight: '8px' }}>{hero.name}</span>
-                                <span className="text-[10px] opacity-90" style={{ fontSize: '0px', lineHeight: '0px' }}>{hero.heroClass}</span>
+                                <span className="text-xs md:text-sm font-bold truncate" style={isMobile ? undefined : { fontSize: '25px', lineHeight: '8px' }}>{hero.name}</span>
+                                <span className="text-[10px] opacity-90 truncate" style={isMobile ? undefined : { fontSize: '0px', lineHeight: '0px' }}>{hero.heroClass}</span>
                               </button>
                             );
                           })}
@@ -970,18 +949,18 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                         <div className="pt-1.5 space-y-1 text-xs font-bold border-t border-white/10">
                           {selectedForgeEntry.kind === 'WEAPON' ? (
                             <>
-                              <div className="flex justify-between text-slate-300">
-                                <span style={{ fontSize: '31px', lineHeight: '40px' }}>ARMA ATUAL:</span>
-                                <span className="text-white font-mono truncate max-w-[140px]" style={{ fontSize: '31px', lineHeight: '15px' }}>
+                              <div className="flex justify-between text-slate-300 items-center gap-2">
+                                <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>ARMA ATUAL:</span>
+                                <span className="text-white font-mono truncate max-w-[140px]" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                   {currentHero.weapon?.name || 'Nenhuma'}
                                 </span>
                               </div>
                               <div className="flex justify-between items-center text-xs md:text-sm">
-                                <span className="text-slate-300" style={{ fontSize: '31px', lineHeight: '40px' }}>PODER DANO:</span>
+                                <span className="text-slate-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>PODER DANO:</span>
                                 <div className="flex items-center gap-1.5 font-mono font-black">
-                                  <span className="text-white" style={{ fontSize: '31px', lineHeight: '15px' }}>{currentHero.weapon?.damage || 10}</span>
-                                  <span className="text-cyan-300" style={{ fontSize: '31px', lineHeight: '15px' }}>►</span>
-                                  <span className={selectedForgeEntry.data.damage >= (currentHero.weapon?.damage || 10) ? 'text-green-400' : 'text-red-400'} style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                  <span className="text-white" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>{currentHero.weapon?.damage || 10}</span>
+                                  <span className="text-cyan-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>►</span>
+                                  <span className={selectedForgeEntry.data.damage >= (currentHero.weapon?.damage || 10) ? 'text-green-400' : 'text-red-400'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                     {selectedForgeEntry.data.damage}
                                   </span>
                                 </div>
@@ -998,20 +977,20 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
                               return (
                                 <div className="space-y-1">
-                                  <div className="flex justify-between text-slate-300">
-                                    <span style={{ fontSize: '31px', lineHeight: '40px' }}>EQUIPADO:</span>
-                                    <span className="text-white font-mono truncate max-w-[140px]" style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                  <div className="flex justify-between text-slate-300 items-center gap-2">
+                                    <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>EQUIPADO:</span>
+                                    <span className="text-white font-mono truncate max-w-[140px]" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                       {currentInSlot?.name || 'Nenhum'}
                                     </span>
                                   </div>
                                   
                                   {/* Defesa */}
                                   <div className="flex justify-between items-center">
-                                    <span className="text-slate-300" style={{ fontSize: '31px', lineHeight: '40px' }}>DEFESA:</span>
+                                    <span className="text-slate-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>DEFESA:</span>
                                     <div className="flex items-center gap-1.5 font-mono font-black">
-                                      <span className="text-white" style={{ fontSize: '31px', lineHeight: '15px' }}>{curStats.defense}</span>
-                                      <span className="text-cyan-300" style={{ fontSize: '31px', lineHeight: '15px' }}>►</span>
-                                      <span className={newStats.defense >= curStats.defense ? 'text-green-400' : 'text-red-400'} style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                      <span className="text-white" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>{curStats.defense}</span>
+                                      <span className="text-cyan-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>►</span>
+                                      <span className={newStats.defense >= curStats.defense ? 'text-green-400' : 'text-red-400'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                         {newStats.defense}
                                       </span>
                                     </div>
@@ -1019,11 +998,11 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
                                   {/* Defesa Magica */}
                                   <div className="flex justify-between items-center">
-                                    <span className="text-slate-300" style={{ fontSize: '31px', lineHeight: '40px' }}>DEF MAG:</span>
+                                    <span className="text-slate-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>DEF MAG:</span>
                                     <div className="flex items-center gap-1.5 font-mono font-black">
-                                      <span className="text-white" style={{ fontSize: '31px', lineHeight: '15px' }}>{curStats.magDef}</span>
-                                      <span className="text-cyan-300" style={{ fontSize: '31px', lineHeight: '15px' }}>►</span>
-                                      <span className={newStats.magDef >= curStats.magDef ? 'text-green-400' : 'text-red-400'} style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                      <span className="text-white" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>{curStats.magDef}</span>
+                                      <span className="text-cyan-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>►</span>
+                                      <span className={newStats.magDef >= curStats.magDef ? 'text-green-400' : 'text-red-400'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                         {newStats.magDef}
                                       </span>
                                     </div>
@@ -1032,11 +1011,11 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                   {/* Vigor / Poder */}
                                   {(selectedForgeEntry.data.vigor || selectedForgeEntry.data.batPwr) && (
                                     <div className="flex justify-between items-center">
-                                      <span className="text-slate-300" style={{ fontSize: '31px', lineHeight: '40px' }}>VIGOR / ATQ:</span>
+                                      <span className="text-slate-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>VIGOR / ATQ:</span>
                                       <div className="flex items-center gap-1.5 font-mono font-black">
-                                        <span className="text-white" style={{ fontSize: '31px', lineHeight: '15px' }}>{curStats.vigor}</span>
-                                        <span className="text-cyan-300" style={{ fontSize: '31px', lineHeight: '15px' }}>►</span>
-                                        <span className={newStats.vigor >= curStats.vigor ? 'text-green-400' : 'text-red-400'} style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                        <span className="text-white" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>{curStats.vigor}</span>
+                                        <span className="text-cyan-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>►</span>
+                                        <span className={newStats.vigor >= curStats.vigor ? 'text-green-400' : 'text-red-400'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                           {newStats.vigor}
                                         </span>
                                       </div>
@@ -1046,11 +1025,11 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                   {/* Magia */}
                                   {selectedForgeEntry.data.magPwr && (
                                     <div className="flex justify-between items-center">
-                                      <span className="text-slate-300" style={{ fontSize: '31px', lineHeight: '40px' }}>PODER MAG:</span>
+                                      <span className="text-slate-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>PODER MAG:</span>
                                       <div className="flex items-center gap-1.5 font-mono font-black">
-                                        <span className="text-white" style={{ fontSize: '31px', lineHeight: '15px' }}>{curStats.magPwr}</span>
-                                        <span className="text-cyan-300" style={{ fontSize: '31px', lineHeight: '15px' }}>►</span>
-                                        <span className={newStats.magPwr >= curStats.magPwr ? 'text-green-400' : 'text-red-400'} style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                        <span className="text-white" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>{curStats.magPwr}</span>
+                                        <span className="text-cyan-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>►</span>
+                                        <span className={newStats.magPwr >= curStats.magPwr ? 'text-green-400' : 'text-red-400'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                           {newStats.magPwr}
                                         </span>
                                       </div>
@@ -1060,11 +1039,11 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                   {/* Bloqueio Magico / Evasao */}
                                   {(selectedForgeEntry.data.mBlock || selectedForgeEntry.data.evade) && (
                                     <div className="flex justify-between items-center">
-                                      <span className="text-slate-300" style={{ fontSize: '31px', lineHeight: '40px' }}>BLOQ MAG:</span>
+                                      <span className="text-slate-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '40px' }}>BLOQ MAG:</span>
                                       <div className="flex items-center gap-1.5 font-mono font-black">
-                                        <span className="text-white" style={{ fontSize: '31px', lineHeight: '15px' }}>{curStats.mBlock}</span>
-                                        <span className="text-cyan-300" style={{ fontSize: '31px', lineHeight: '15px' }}>►</span>
-                                        <span className={newStats.mBlock >= curStats.mBlock ? 'text-green-400' : 'text-red-400'} style={{ fontSize: '31px', lineHeight: '15px' }}>
+                                        <span className="text-white" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>{curStats.mBlock}</span>
+                                        <span className="text-cyan-300" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>►</span>
+                                        <span className={newStats.mBlock >= curStats.mBlock ? 'text-green-400' : 'text-red-400'} style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                                           {newStats.mBlock}
                                         </span>
                                       </div>
@@ -1079,10 +1058,10 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                     </div>
 
                     {/* Bottom Action Buttons */}
-                    <div className="pt-2 border-t border-white/20 flex flex-col gap-1.5 shrink-0">
+                    <div className="pt-2 border-t border-white/20 flex flex-col gap-1.5 shrink-0 mt-2 md:mt-0">
                       <div className="flex justify-between items-center text-xs md:text-sm">
-                        <span className="text-slate-300 font-bold" style={{ fontSize: '31px' }}>PRECO FORJA:</span>
-                        <span className="text-yellow-300 text-sm md:text-lg font-mono font-black" style={{ fontSize: '31px', lineHeight: '15px' }}>
+                        <span className="text-slate-300 font-bold" style={isMobile ? undefined : { fontSize: '31px' }}>PRECO FORJA:</span>
+                        <span className="text-yellow-300 text-sm md:text-lg font-mono font-black" style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>
                           {selectedForgeEntry.price} GP
                         </span>
                       </div>
@@ -1098,14 +1077,14 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                             }
                           }}
                           disabled={player.gold < selectedForgeEntry.price}
-                          className={`py-1.5 px-2 rounded font-black text-xs uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
+                          className={`min-h-[44px] py-2 px-2 rounded font-black text-[11px] sm:text-xs uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
                             player.gold >= selectedForgeEntry.price
                               ? 'bg-cyan-700 hover:bg-cyan-600 text-white border-cyan-300'
                               : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                           }`}
                           title="Guardar item forjado no inventario"
                         >
-                          <span style={{ fontSize: '31px', lineHeight: '15px' }}>P/ INVENTARIO</span>
+                          <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>P/ INVENTARIO</span>
                         </button>
 
                         <button
@@ -1118,14 +1097,14 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                             }
                           }}
                           disabled={player.gold < selectedForgeEntry.price}
-                          className={`py-1.5 px-2 rounded font-black text-xs uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
+                          className={`min-h-[44px] py-2 px-2 rounded font-black text-[11px] sm:text-xs uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
                             player.gold >= selectedForgeEntry.price
                               ? 'bg-yellow-500 hover:bg-yellow-400 text-black border-yellow-200'
                               : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
                           }`}
                           title="Equipar agora e guardar item anterior no inventario"
                         >
-                          <span style={{ fontSize: '31px', lineHeight: '15px' }}>FORJAR E EQUIPAR</span>
+                          <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>FORJAR E EQUIPAR</span>
                         </button>
                       </div>
                     </div>
@@ -1137,61 +1116,63 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
           {/* VIEW: INN REST - DORMIR */}
           {activeTab === 'BUY' && establishmentType === 'INN' && (
-            <div className="flex-1 flex flex-col justify-between overflow-y-auto custom-scrollbar pr-2">
-              <div className="text-xs md:text-sm text-cyan-300 pb-2 mb-3 border-b border-white/20 flex justify-between tracking-wider font-bold">
-                <span style={{ fontSize: '0px', lineHeight: '0px' }}>MEMBROS DA EQUIPE</span>
-                <span style={{ fontSize: '31px', lineHeight: '15px' }}>STATUS</span>
-              </div>
+            <div className="flex-1 flex flex-col justify-between overflow-y-auto custom-scrollbar pr-1 md:pr-2 gap-3">
+              <div>
+                <div className="text-xs md:text-sm text-cyan-300 pb-2 mb-3 border-b border-white/20 flex justify-between tracking-wider font-bold">
+                  <span style={isMobile ? undefined : { fontSize: '0px', lineHeight: '0px' }}>MEMBROS DA EQUIPE</span>
+                  <span style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}>STATUS</span>
+                </div>
 
-              <div className="space-y-3">
-                {player.party.map((hero, idx) => (
-                  <div
-                    key={`inn_party_${hero.id}_${idx}`}
-                    className="flex items-center justify-between p-3 rounded-lg bg-black/40 border border-white/10"
-                  >
-                    <div>
-                      <div
-                        className="text-sm md:text-base text-white font-black"
-                        style={{ fontSize: '31px', lineHeight: '15px' }}
-                      >
-                        {hero.name}
-                      </div>
-                      <div
-                        className="text-xs text-slate-300"
-                        style={{ fontSize: '0px' }}
-                      >
-                        {hero.heroClass} - NIVEL {hero.level}
-                      </div>
-                    </div>
-
-                    <div className="text-right text-xs md:text-sm font-mono font-bold space-y-0.5">
-                      <div
-                        className="text-green-300"
-                        style={{ fontSize: '31px', lineHeight: '15px' }}
-                      >
-                        HP {hero.stats.hp} de {hero.stats.maxHp}
-                      </div>
-                      {canHeroUseMagic(hero) && (
+                <div className="space-y-2 md:space-y-3">
+                  {player.party.map((hero, idx) => (
+                    <div
+                      key={`inn_party_${hero.id}_${idx}`}
+                      className="flex items-center justify-between p-2.5 md:p-3 rounded-lg bg-black/40 border border-white/10"
+                    >
+                      <div className="min-w-0 pr-2">
                         <div
-                          className="text-cyan-300"
-                          style={{ fontSize: '31px', lineHeight: '15px' }}
+                          className="text-sm md:text-base text-white font-black truncate"
+                          style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}
                         >
-                          MP {hero.stats.mp} de {hero.stats.maxMp}
+                          {hero.name}
                         </div>
-                      )}
+                        <div
+                          className="text-[11px] md:text-xs text-slate-300"
+                          style={isMobile ? undefined : { fontSize: '0px' }}
+                        >
+                          {hero.heroClass} - NIVEL {hero.level}
+                        </div>
+                      </div>
+
+                      <div className="text-right text-xs md:text-sm font-mono font-bold space-y-0.5 shrink-0">
+                        <div
+                          className="text-green-300"
+                          style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}
+                        >
+                          HP {hero.stats.hp} de {hero.stats.maxHp}
+                        </div>
+                        {canHeroUseMagic(hero) && (
+                          <div
+                            className="text-cyan-300"
+                            style={isMobile ? undefined : { fontSize: '31px', lineHeight: '15px' }}
+                          >
+                            MP {hero.stats.mp} de {hero.stats.maxMp}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
-              <div className="pt-4 border-t border-white/20 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="text-slate-300 text-sm md:text-base font-bold" style={{ fontSize: '0px' }}>
+              <div className="pt-3 border-t border-white/20 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <span className="text-slate-300 text-xs sm:text-sm md:text-base font-bold" style={isMobile ? undefined : { fontSize: '0px' }}>
                     TAXA DA HOSPEDAGEM:
                   </span>
                   <span
-                    className="text-yellow-300 text-lg md:text-2xl font-mono font-black"
-                    style={{ fontSize: '0px' }}
+                    className="text-yellow-300 text-base sm:text-lg md:text-2xl font-mono font-black"
+                    style={isMobile ? undefined : { fontSize: '0px' }}
                   >
                     {innCost} GP
                   </span>
@@ -1201,7 +1182,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                   id="clerk_inn_rest_btn"
                   onClick={handleRestClick}
                   disabled={player.gold < innCost || isResting}
-                  className={`w-full sm:w-auto py-2.5 px-8 rounded-lg font-black text-sm md:text-base uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
+                  className={`w-full sm:w-auto min-h-[44px] py-2.5 px-6 sm:px-8 rounded-lg font-black text-xs sm:text-sm md:text-base uppercase tracking-wider border transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer ${
                     player.gold >= innCost && !isResting
                       ? 'bg-yellow-500 hover:bg-yellow-400 text-black border-yellow-200'
                       : 'bg-slate-800 text-slate-500 border-slate-700 cursor-not-allowed'
@@ -1218,8 +1199,8 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
             <div className="flex-1 flex flex-col h-full overflow-hidden">
               
               {/* Category Toggle: Consumiveis vs Equipamentos */}
-              <div className="flex items-center gap-3 pb-2 mb-2 border-b border-white/20 text-xs md:text-sm font-black shrink-0">
-                <span className="text-slate-400 mr-2">CATEGORIA:</span>
+              <div className="flex items-center flex-nowrap gap-2 md:gap-3 pb-2 mb-2 border-b border-white/20 text-xs md:text-sm font-black shrink-0 overflow-x-auto custom-scrollbar">
+                <span className="text-slate-400 mr-1 hidden sm:inline shrink-0">CATEGORIA:</span>
                 <button
                   id="clerk_sell_tab_items"
                   onClick={() => {
@@ -1227,7 +1208,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                     setSellCategory('ITEMS');
                     setSelectedSellIndex(0);
                   }}
-                  className={`px-3 py-1 rounded transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[36px] rounded transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                     sellCategory === 'ITEMS'
                       ? 'bg-cyan-500 text-black font-black border border-cyan-200 shadow-sm'
                       : 'bg-black/40 text-slate-300 border border-white/10 hover:bg-white/10'
@@ -1242,7 +1223,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                     setSellCategory('EQUIPMENT');
                     setSelectedSellEquipIndex(0);
                   }}
-                  className={`px-3 py-1 rounded transition-colors cursor-pointer ${
+                  className={`px-3 py-1.5 min-h-[36px] rounded transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                     sellCategory === 'EQUIPMENT'
                       ? 'bg-cyan-500 text-black font-black border border-cyan-200 shadow-sm'
                       : 'bg-black/40 text-slate-300 border border-white/10 hover:bg-white/10'
@@ -1255,12 +1236,12 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
               {/* Sub-view: Consumable Items */}
               {sellCategory === 'ITEMS' && (
                 playerInventoryItems.length === 0 ? (
-                  <div className="flex-1 flex items-center justify-center text-slate-400 text-sm md:text-base font-bold">
+                  <div className="flex-1 flex items-center justify-center text-slate-400 text-xs sm:text-sm md:text-base font-bold text-center px-3">
                     Mochila sem consumiveis para venda no momento.
                   </div>
                 ) : (
-                  <div className="flex-1 flex flex-col md:flex-row gap-6 h-full overflow-hidden">
-                    <div className="w-full md:w-3/5 flex flex-col h-full overflow-y-auto pr-3 custom-scrollbar">
+                  <div className={`flex-1 flex flex-col md:flex-row gap-3 md:gap-6 h-full ${isMobile ? 'overflow-y-auto custom-scrollbar' : 'overflow-hidden'}`}>
+                    <div className={`w-full md:w-3/5 flex flex-col ${isMobile ? 'max-h-[26dvh] shrink-0' : 'h-full'} overflow-y-auto pr-2 md:pr-3 custom-scrollbar`}>
                       <div className="text-xs md:text-sm text-cyan-300 pb-2 mb-2 border-b border-white/20 flex justify-between tracking-wider font-bold">
                         <span>ITEM DA MOCHILA</span>
                         <span>VALOR VENDA</span>
@@ -1280,17 +1261,17 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                 setSelectedSellIndex(idx);
                               }}
                               onDoubleClick={() => handleSellItemClick(item)}
-                              className={`flex items-center justify-between py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                              className={`flex items-center justify-between py-2 md:py-1.5 px-2 rounded cursor-pointer transition-colors min-h-[40px] ${
                                 isSelected ? 'bg-white/20 text-white' : 'text-slate-200 hover:bg-white/10'
                               }`}
                             >
                               <div className="flex items-center min-w-0 mr-3">
                                 <FF6Cursor active={isSelected} />
-                                <span className="text-sm md:text-lg font-black truncate">{item.name}</span>
-                                <span className="ml-2 text-xs md:text-sm text-cyan-300 font-mono font-bold">x{item.count}</span>
+                                <span className="text-xs sm:text-sm md:text-lg font-black truncate">{item.name}</span>
+                                <span className="ml-2 text-xs md:text-sm text-cyan-300 font-mono font-bold shrink-0">x{item.count}</span>
                               </div>
 
-                              <span className="text-sm md:text-lg font-mono font-black text-yellow-300 shrink-0">
+                              <span className="text-xs sm:text-sm md:text-lg font-mono font-black text-yellow-300 shrink-0">
                                 +{sellPrice} GP
                               </span>
                             </div>
@@ -1300,9 +1281,9 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                     </div>
 
                     {selectedSellItem && (
-                      <div className="w-full md:w-2/5 flex flex-col justify-between h-full pl-0 md:pl-4 md:border-l md:border-white/20">
-                        <div className="space-y-4">
-                          <div className="text-[#00f0ff] text-base md:text-xl font-black pb-2 border-b border-white/20">
+                      <div className={`w-full md:w-2/5 flex flex-col justify-between ${isMobile ? 'pt-2 border-t border-white/20 shrink-0' : 'h-full pl-0 md:pl-4 md:border-l md:border-white/20'}`}>
+                        <div className="space-y-2 md:space-y-4">
+                          <div className="text-[#00f0ff] text-sm sm:text-base md:text-xl font-black pb-1.5 md:pb-2 border-b border-white/20">
                             {selectedSellItem.name}
                           </div>
 
@@ -1310,7 +1291,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                             {selectedSellItem.description || 'Item da sua mochila de aventuras.'}
                           </div>
 
-                          <div className="pt-2 text-xs md:text-sm text-slate-300 font-bold space-y-1">
+                          <div className="pt-1 md:pt-2 text-xs md:text-sm text-slate-300 font-bold space-y-1">
                             <div className="flex justify-between">
                               <span>QUANTIDADE ATUAL:</span>
                               <span className="text-white font-mono font-black">{selectedSellItem.count}</span>
@@ -1318,10 +1299,10 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                           </div>
                         </div>
 
-                        <div className="pt-3 border-t border-white/20 flex flex-col gap-2">
-                          <div className="flex justify-between items-center text-sm md:text-base">
+                        <div className="pt-2 md:pt-3 border-t border-white/20 flex flex-col gap-2 mt-2 md:mt-0">
+                          <div className="flex justify-between items-center text-xs sm:text-sm md:text-base">
                             <span className="text-slate-300 font-bold">RECEBERA:</span>
-                            <span className="text-yellow-300 text-base md:text-xl font-mono font-black">
+                            <span className="text-yellow-300 text-sm sm:text-base md:text-xl font-mono font-black">
                               +{Math.max(5, Math.floor((selectedSellItem.price || 40) * 0.5))} GP
                             </span>
                           </div>
@@ -1329,7 +1310,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                           <button
                             id="clerk_sell_item_btn"
                             onClick={() => handleSellItemClick(selectedSellItem)}
-                            className="w-full py-2.5 px-4 rounded-lg font-black text-sm md:text-base uppercase tracking-wider bg-cyan-700 hover:bg-cyan-600 text-white border border-cyan-300 shadow-[inset_0_0_0_1px_#000] cursor-pointer active:scale-95 transition-all"
+                            className="w-full min-h-[44px] py-2.5 px-4 rounded-lg font-black text-xs sm:text-sm md:text-base uppercase tracking-wider bg-cyan-700 hover:bg-cyan-600 text-white border border-cyan-300 shadow-[inset_0_0_0_1px_#000] cursor-pointer active:scale-95 transition-all"
                           >
                             VENDER 1 UNIDADE
                           </button>
@@ -1356,7 +1337,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
                   if (playerEquipList.length === 0) {
                     return (
-                      <div className="flex-1 flex items-center justify-center text-slate-400 text-sm md:text-base font-bold">
+                      <div className="flex-1 flex items-center justify-center text-slate-400 text-xs sm:text-sm md:text-base font-bold text-center px-3">
                         Nenhum equipamento desequipado na mochila no momento.
                       </div>
                     );
@@ -1366,8 +1347,8 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                   const sellPrice = Math.max(10, Math.floor(basePrice * 0.5));
 
                   return (
-                    <div className="flex-1 flex flex-col md:flex-row gap-6 h-full overflow-hidden">
-                      <div className="w-full md:w-3/5 flex flex-col h-full overflow-y-auto pr-3 custom-scrollbar">
+                    <div className={`flex-1 flex flex-col md:flex-row gap-3 md:gap-6 h-full ${isMobile ? 'overflow-y-auto custom-scrollbar' : 'overflow-hidden'}`}>
+                      <div className={`w-full md:w-3/5 flex flex-col ${isMobile ? 'max-h-[26dvh] shrink-0' : 'h-full'} overflow-y-auto pr-2 md:pr-3 custom-scrollbar`}>
                         <div className="text-xs md:text-sm text-cyan-300 pb-2 mb-2 border-b border-white/20 flex justify-between tracking-wider font-bold">
                           <span>EQUIPAMENTO SEM USO</span>
                           <span>VALOR VENDA</span>
@@ -1387,16 +1368,16 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                                   setSelectedSellEquipIndex(idx);
                                 }}
                                 onDoubleClick={() => handleSellEquipClick(eq)}
-                                className={`flex items-center justify-between py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                                className={`flex items-center justify-between py-2 md:py-1.5 px-2 rounded cursor-pointer transition-colors min-h-[40px] ${
                                   isSelected ? 'bg-white/20 text-white' : 'text-slate-200 hover:bg-white/10'
                                 }`}
                               >
                                 <div className="flex items-center min-w-0 mr-3">
                                   <FF6Cursor active={isSelected} />
-                                  <span className="text-sm md:text-lg font-black truncate">{eq.name}</span>
+                                  <span className="text-xs sm:text-sm md:text-lg font-black truncate">{eq.name}</span>
                                 </div>
 
-                                <span className="text-sm md:text-lg font-mono font-black text-yellow-300 shrink-0">
+                                <span className="text-xs sm:text-sm md:text-lg font-mono font-black text-yellow-300 shrink-0">
                                   +{itemSell} GP
                                 </span>
                               </div>
@@ -1406,9 +1387,9 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                       </div>
 
                       {selectedEquip && (
-                        <div className="w-full md:w-2/5 flex flex-col justify-between h-full pl-0 md:pl-4 md:border-l md:border-white/20">
-                          <div className="space-y-4">
-                            <div className="text-[#00f0ff] text-base md:text-xl font-black pb-2 border-b border-white/20">
+                        <div className={`w-full md:w-2/5 flex flex-col justify-between ${isMobile ? 'pt-2 border-t border-white/20 shrink-0' : 'h-full pl-0 md:pl-4 md:border-l md:border-white/20'}`}>
+                          <div className="space-y-2 md:space-y-4">
+                            <div className="text-[#00f0ff] text-sm sm:text-base md:text-xl font-black pb-1.5 md:pb-2 border-b border-white/20">
                               {selectedEquip.name}
                             </div>
 
@@ -1416,7 +1397,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                               {selectedEquip.desc || 'Equipamento guardado na sua mochila.'}
                             </div>
 
-                            <div className="pt-2 text-xs md:text-sm text-slate-300 font-bold space-y-1">
+                            <div className="pt-1 md:pt-2 text-xs md:text-sm text-slate-300 font-bold space-y-1">
                               {selectedEquip.batPwr && (
                                 <div className="flex justify-between">
                                   <span>PODER ATAQUE:</span>
@@ -1438,10 +1419,10 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                             </div>
                           </div>
 
-                          <div className="pt-3 border-t border-white/20 flex flex-col gap-2">
-                            <div className="flex justify-between items-center text-sm md:text-base">
+                          <div className="pt-2 md:pt-3 border-t border-white/20 flex flex-col gap-2 mt-2 md:mt-0">
+                            <div className="flex justify-between items-center text-xs sm:text-sm md:text-base">
                               <span className="text-slate-300 font-bold">RECEBERA:</span>
-                              <span className="text-yellow-300 text-base md:text-xl font-mono font-black">
+                              <span className="text-yellow-300 text-sm sm:text-base md:text-xl font-mono font-black">
                                 +{sellPrice} GP
                               </span>
                             </div>
@@ -1449,7 +1430,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                             <button
                               id="clerk_sell_equip_btn"
                               onClick={() => handleSellEquipClick(selectedEquip)}
-                              className="w-full py-2.5 px-4 rounded-lg font-black text-sm md:text-base uppercase tracking-wider bg-cyan-700 hover:bg-cyan-600 text-white border border-cyan-300 shadow-[inset_0_0_0_1px_#000] cursor-pointer active:scale-95 transition-all"
+                              className="w-full min-h-[44px] py-2.5 px-4 rounded-lg font-black text-xs sm:text-sm md:text-base uppercase tracking-wider bg-cyan-700 hover:bg-cyan-600 text-white border border-cyan-300 shadow-[inset_0_0_0_1px_#000] cursor-pointer active:scale-95 transition-all"
                             >
                               VENDER EQUIPAMENTO
                             </button>
@@ -1465,19 +1446,19 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
 
           {/* VIEW: TALK - CONVERSAR */}
           {activeTab === 'TALK' && (
-            <div className="flex-1 flex flex-col justify-between p-2">
-              <div className="space-y-4">
-                <div className="text-[#00f0ff] text-base md:text-xl font-black pb-2 border-b border-white/20 flex items-center gap-2">
+            <div className="flex-1 flex flex-col justify-between p-1 md:p-2 overflow-y-auto custom-scrollbar gap-3">
+              <div className="space-y-3 md:space-y-4">
+                <div className="text-[#00f0ff] text-sm sm:text-base md:text-xl font-black pb-2 border-b border-white/20 flex items-center gap-2 flex-wrap">
                   <span>{clerk?.name || 'Balconista'}</span>
                   {clerk?.role && <span className="text-xs md:text-sm text-slate-300 font-normal">- {clerk.role}</span>}
                 </div>
 
-                <div className="text-white text-base md:text-xl font-bold leading-relaxed tracking-wide bg-black/30 p-4 md:p-6 rounded-lg border border-white/10">
+                <div className="text-white text-sm sm:text-base md:text-xl font-bold leading-relaxed tracking-wide bg-black/30 p-3 md:p-6 rounded-lg border border-white/10">
                   {dialogues[dialogueIndex]}
                 </div>
               </div>
 
-              <div className="flex justify-end pt-4 border-t border-white/20">
+              <div className="flex justify-end pt-3 border-t border-white/20 shrink-0">
                 <button
                   id="clerk_next_dialogue_btn"
                   onClick={() => {
@@ -1486,7 +1467,7 @@ export const ClerkMenuModal: React.FC<ClerkMenuModalProps> = ({
                     setDialogueIndex(nextIdx);
                     setDialogueText(dialogues[nextIdx]);
                   }}
-                  className="py-2.5 px-6 rounded-lg font-black text-sm md:text-base uppercase tracking-wider bg-cyan-700 hover:bg-cyan-600 text-white border border-cyan-300 shadow-[inset_0_0_0_1px_#000] cursor-pointer active:scale-95 transition-all"
+                  className="w-full sm:w-auto min-h-[44px] py-2.5 px-6 rounded-lg font-black text-xs sm:text-sm md:text-base uppercase tracking-wider bg-cyan-700 hover:bg-cyan-600 text-white border border-cyan-300 shadow-[inset_0_0_0_1px_#000] cursor-pointer active:scale-95 transition-all"
                 >
                   PROXIMA FALA - {dialogueIndex + 1} de {dialogues.length}
                 </button>

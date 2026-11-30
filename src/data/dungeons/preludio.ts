@@ -177,11 +177,11 @@ export const dungeonPreludio: DungeonArea = {
         y: 15,
         type: 'boss_preludio',
         isMiniBoss: true,
-        stats: { hp: 280, maxHp: 280, mp: 40, maxMp: 40, sp: 0, maxSp: 100, batPwr: 26, def: 11, magDef: 10, mBlock: 8, vel: 9, vigor: 18, magPwr: 12, mov: 3, for: 18, int: 12 },
+        stats: { hp: 450, maxHp: 450, mp: 50, maxMp: 50, sp: 0, maxSp: 100, batPwr: 30, def: 13, magDef: 12, mBlock: 10, vel: 10, vigor: 20, magPwr: 14, mov: 3, for: 20, int: 14 },
         weapon: WEAPONS.espada_ferro,
         emoji: '',
-        goldReward: 200,
-        expReward: 220
+        goldReward: 240,
+        expReward: 260
       }
     },
     {
@@ -221,11 +221,11 @@ export const dungeonPreludio: DungeonArea = {
         y: 10,
         type: 'boss_preludio',
         isBoss: true,
-        stats: { hp: 420, maxHp: 420, mp: 80, maxMp: 80, sp: 0, maxSp: 100, batPwr: 30, def: 12, magDef: 12, mBlock: 10, vel: 11, vigor: 20, magPwr: 14, mov: 3, for: 20, int: 14 },
+        stats: { hp: 700, maxHp: 700, mp: 80, maxMp: 80, sp: 0, maxSp: 100, batPwr: 34, def: 15, magDef: 14, mBlock: 12, vel: 12, vigor: 24, magPwr: 18, mov: 3, for: 24, int: 18 },
         weapon: WEAPONS.espada_aco,
         emoji: '',
-        goldReward: 320,
-        expReward: 360
+        goldReward: 400,
+        expReward: 450
       }
     }
   ]

@@ -29,6 +29,7 @@ import {
 } from '../utils/threeWorldBuilder';
 import { MinimapOverlay } from './MinimapOverlay';
 import { soundFX } from '../utils/audio';
+import { useDeviceMode } from '../context/DeviceModeContext';
 
 interface World3DSceneProps {
   player: Player;
@@ -38,6 +39,7 @@ interface World3DSceneProps {
   onEnterTown?: (townId: string) => void;
   onEnterDungeon?: (dungeonId: string) => void;
   onOpenChest?: (chestId: string) => void;
+  onBlockedBridge?: () => void;
   isMenuOpen?: boolean;
 }
 
@@ -61,8 +63,10 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
   onEnterTown,
   onEnterDungeon,
   onOpenChest,
+  onBlockedBridge,
   isMenuOpen = false,
 }) => {
+  const { isMobile } = useDeviceMode();
   const mountRef = useRef<HTMLDivElement>(null);
 
   // Initial 3D spawn position (default Cornelia area: tile 36, 96)
@@ -98,6 +102,15 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
 
   const playerRotationRef = useRef<number>(0);
   const keysPressedRef = useRef<Record<string, boolean>>({});
+  const storyFlagsRef = useRef<Record<string, boolean>>(player.storyFlags || {});
+  useEffect(() => {
+    storyFlagsRef.current = player.storyFlags || {};
+  }, [player.storyFlags]);
+  const onBlockedBridgeRef = useRef(onBlockedBridge);
+  useEffect(() => {
+    onBlockedBridgeRef.current = onBlockedBridge;
+  }, [onBlockedBridge]);
+  const lastBlockedBridgeRef = useRef<number>(0);
 
   // 3D Engine references
   const party3DRef = useRef<AnimatedCharacter[]>([]);
@@ -111,6 +124,22 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
   const [interactionPrompt, setInteractionPrompt] = useState<string | null>(null);
   const [openedChests, setOpenedChests] = useState<Set<string>>(new Set());
   const [isSprinting, setIsSprinting] = useState<boolean>(false);
+
+  const handleLandmarkInteract = () => {
+    const lm = activeLandmarkRef.current;
+    if (!lm) return;
+    soundFX.playSelect();
+
+    if (lm.type === 'town' && onEnterTown) {
+      onEnterTown(lm.mapId);
+    } else if (lm.type === 'dungeon' && onEnterDungeon) {
+      onEnterDungeon(lm.mapId);
+    } else if (lm.type === 'chest') {
+      soundFX.playSave();
+      setOpenedChests((prev) => new Set(prev).add(lm.id));
+      if (onOpenChest) onOpenChest(lm.id);
+    }
+  };
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -345,20 +374,7 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
 
       // Hotkey: E ou ESPACO interage com o local em foco
       if (keyLower === 'e' || e.key === ' ') {
-        if (activeLandmarkRef.current) {
-          const lm = activeLandmarkRef.current;
-          soundFX.playSelect();
-
-          if (lm.type === 'town' && onEnterTown) {
-            onEnterTown(lm.mapId);
-          } else if (lm.type === 'dungeon' && onEnterDungeon) {
-            onEnterDungeon(lm.mapId);
-          } else if (lm.type === 'chest') {
-            soundFX.playSave();
-            setOpenedChests((prev) => new Set(prev).add(lm.id));
-            if (onOpenChest) onOpenChest(lm.id);
-          }
-        }
+        handleLandmarkInteract();
       }
     };
 
@@ -413,14 +429,26 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
         const { tileX: txX, tileY: tyX } = world3DToTile(nextX, currentZ);
         const tileXType = getCachedOverworldMap()[tyX]?.[txX] || '~';
         const elevX = getSmoothElevation(nextX, currentZ);
-        const canMoveX = tileXType !== '~' || elevX > -0.35 || elevX > currentElev;
+        const isRoyalBridgeX = txX >= 84 && txX <= 88 && (tyX === 77 || tyX === 78);
+        const bridgeBlockedX = isRoyalBridgeX && !storyFlagsRef.current['cornelia_bridge_unlocked'];
+        const canMoveX = !bridgeBlockedX && (tileXType !== '~' || elevX > -0.35 || elevX > currentElev);
 
         // Try movement along Z (axis-independent sliding)
         const nextZ = Math.max(-HALF_HEIGHT * 0.95, Math.min(HALF_HEIGHT * 0.95, currentZ + moveDir.z * moveSpeed));
         const { tileX: txZ, tileY: tyZ } = world3DToTile(currentX, nextZ);
         const tileZType = getCachedOverworldMap()[tyZ]?.[txZ] || '~';
         const elevZ = getSmoothElevation(currentX, nextZ);
-        const canMoveZ = tileZType !== '~' || elevZ > -0.35 || elevZ > currentElev;
+        const isRoyalBridgeZ = txZ >= 84 && txZ <= 88 && (tyZ === 77 || tyZ === 78);
+        const bridgeBlockedZ = isRoyalBridgeZ && !storyFlagsRef.current['cornelia_bridge_unlocked'];
+        const canMoveZ = !bridgeBlockedZ && (tileZType !== '~' || elevZ > -0.35 || elevZ > currentElev);
+
+        if (bridgeBlockedX || bridgeBlockedZ) {
+          const now = performance.now();
+          if (now - lastBlockedBridgeRef.current > 700) {
+            lastBlockedBridgeRef.current = now;
+            onBlockedBridgeRef.current?.();
+          }
+        }
 
         if (canMoveX) {
           playerPosRef.current.x = nextX;
@@ -526,14 +554,15 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
       activeLandmarkRef.current = nearestLandmark;
 
       if (nearestLandmark) {
+        const suffix = isMobile ? 'TOQUE AQUI' : 'PRESSIONE E OU ESPACO';
         if (nearestLandmark.type === 'town') {
-          setInteractionPrompt(`ENTRAR EM ${nearestLandmark.name} - PRESSIONE E OU ESPACO`);
+          setInteractionPrompt(`ENTRAR EM ${nearestLandmark.name} - ${suffix}`);
         } else if (nearestLandmark.type === 'dungeon') {
-          setInteractionPrompt(`ENTRAR NA ${nearestLandmark.name} - PRESSIONE E OU ESPACO`);
+          setInteractionPrompt(`ENTRAR NA ${nearestLandmark.name} - ${suffix}`);
         } else if (nearestLandmark.type === 'chest') {
           const isOpened = openedChests.has(nearestLandmark.id);
           setInteractionPrompt(
-            isOpened ? `${nearestLandmark.name} JA COLETADO` : `ABRIR ${nearestLandmark.name} - PRESSIONE E OU ESPACO`
+            isOpened ? `${nearestLandmark.name} JA COLETADO` : `ABRIR ${nearestLandmark.name} - ${suffix}`
           );
         }
       } else {
@@ -584,7 +613,7 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [openedChests, isSprinting]);
+  }, [openedChests, isSprinting, isMobile]);
 
   return (
     <div className="relative w-full h-full select-none overflow-hidden bg-slate-950 font-mono">
@@ -592,51 +621,64 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
       <div ref={mountRef} className="absolute inset-0 w-full h-full z-0" />
 
       {/* Top Left: Zone Indicator and Navigation Guide */}
-      <div className="absolute top-3 left-4 z-10 flex flex-col gap-1.5 pointer-events-none">
-        <div className="flex items-center gap-2 bg-black/80 border border-yellow-500/80 px-3.5 py-1.5 rounded-lg text-white font-black text-xs uppercase shadow-xl backdrop-blur-xs">
-          <span className="text-yellow-400">ZONA ATUAL:</span>
-          <span className="text-cyan-300 tracking-wider">{currentZoneName}</span>
+      <div className={`absolute top-2.5 left-2.5 sm:top-3 sm:left-4 z-10 flex flex-col gap-1.5 pointer-events-none ${isMobile ? 'max-w-[calc(100vw-165px)]' : ''}`}>
+        <div className="flex items-center gap-2 bg-black/80 border border-yellow-500/80 px-3 py-1.5 rounded-lg text-white font-black text-[11px] sm:text-xs uppercase shadow-xl backdrop-blur-xs">
+          {!isMobile && <span className="text-yellow-400">ZONA ATUAL:</span>}
+          <span className="text-cyan-300 tracking-wider truncate">{currentZoneName}</span>
         </div>
 
-        <div className="flex items-center gap-2 bg-black/75 border border-white/20 px-3 py-1 rounded-md text-[11px] font-bold text-stone-300 uppercase shadow-md backdrop-blur-xs pointer-events-auto">
-          <span className="text-white">WASD / SETAS - ANDAR</span>
-          <span className="text-stone-500">|</span>
-          <button
-            onClick={onOpenMenu}
-            className="text-cyan-300 hover:text-cyan-200 cursor-pointer font-black"
-          >
-            TECLA M - MENU
-          </button>
-          <span className="text-stone-500">|</span>
-          <span className="text-green-400">TAB - MINIMAPA</span>
-        </div>
+        {isMobile ? (
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              onClick={onOpenMenu}
+              className="min-h-[40px] px-3.5 py-1.5 bg-slate-900/90 border border-cyan-300/70 rounded-lg text-cyan-300 active:bg-cyan-500 active:text-black cursor-pointer font-black text-xs uppercase shadow-lg"
+            >
+              MENU
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 bg-black/75 border border-white/20 px-3 py-1 rounded-md text-[11px] font-bold text-stone-300 uppercase shadow-md backdrop-blur-xs pointer-events-auto">
+            <span className="text-white">WASD / SETAS - ANDAR</span>
+            <span className="text-stone-500">|</span>
+            <button
+              onClick={onOpenMenu}
+              className="text-cyan-300 hover:text-cyan-200 cursor-pointer font-black"
+            >
+              TECLA M - MENU
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Top Right: Interactive 2D Minimap Overlay */}
-      <div className="absolute top-3 right-4 z-20 pointer-events-auto">
+      {/* Bottom Right: Translucent 2D Minimap Overlay (somente apos obter o mapa do Rei de Cornelia) */}
+      {!!player.storyFlags?.['map_unlocked'] && (
         <MinimapOverlay
           mapId="OVERWORLD"
           playerPos={currentTilePos}
           isMenuOpen={isMenuOpen}
+          position="bottom-right"
         />
-      </div>
+      )}
 
       {/* Bottom Center: Dynamic Proximity Interaction Prompt */}
       {interactionPrompt && (
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 bg-yellow-400 text-slate-950 font-black px-6 py-2.5 rounded-full border-2 border-white shadow-[0_0_25px_rgba(250,204,21,0.9)] animate-bounce text-xs md:text-sm tracking-wider uppercase text-center pointer-events-auto">
+        <button
+          onClick={handleLandmarkInteract}
+          className="absolute bottom-20 sm:bottom-8 left-1/2 -translate-x-1/2 z-20 min-h-[44px] max-w-[90vw] bg-yellow-400 hover:bg-yellow-300 active:scale-95 text-slate-950 font-black px-5 py-2.5 rounded-xl border-2 border-white shadow-[0_0_25px_rgba(250,204,21,0.9)] text-xs sm:text-sm tracking-wider uppercase text-center pointer-events-auto cursor-pointer"
+        >
           {interactionPrompt}
-        </div>
+        </button>
       )}
 
       {/* Bottom Left: Virtual D-Pad for Direct Touch & Mouse Walking */}
-      <div className="absolute bottom-6 left-6 z-20 flex flex-col items-center gap-1 select-none pointer-events-auto opacity-80 hover:opacity-100 transition-opacity">
+      <div className="absolute bottom-5 left-4 sm:bottom-6 sm:left-6 z-20 flex flex-col items-center gap-1 select-none pointer-events-auto opacity-85 hover:opacity-100 transition-opacity touch-none-select">
         <button
           onMouseDown={() => { keysPressedRef.current['w'] = true; }}
           onMouseUp={() => { keysPressedRef.current['w'] = false; }}
           onMouseLeave={() => { keysPressedRef.current['w'] = false; }}
           onTouchStart={(e) => { e.preventDefault(); keysPressedRef.current['w'] = true; }}
           onTouchEnd={(e) => { e.preventDefault(); keysPressedRef.current['w'] = false; }}
-          className="w-11 h-11 bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer"
+          className={`${isMobile ? 'w-12 h-12' : 'w-11 h-11'} bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-base shadow-xl cursor-pointer`}
         >
           ▲
         </button>
@@ -647,7 +689,7 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
             onMouseLeave={() => { keysPressedRef.current['a'] = false; }}
             onTouchStart={(e) => { e.preventDefault(); keysPressedRef.current['a'] = true; }}
             onTouchEnd={(e) => { e.preventDefault(); keysPressedRef.current['a'] = false; }}
-            className="w-11 h-11 bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer"
+            className={`${isMobile ? 'w-12 h-12' : 'w-11 h-11'} bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-base shadow-xl cursor-pointer`}
           >
             ◀
           </button>
@@ -657,7 +699,7 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
             onMouseLeave={() => { keysPressedRef.current['s'] = false; }}
             onTouchStart={(e) => { e.preventDefault(); keysPressedRef.current['s'] = true; }}
             onTouchEnd={(e) => { e.preventDefault(); keysPressedRef.current['s'] = false; }}
-            className="w-11 h-11 bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer"
+            className={`${isMobile ? 'w-12 h-12' : 'w-11 h-11'} bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-base shadow-xl cursor-pointer`}
           >
             ▼
           </button>
@@ -667,7 +709,7 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
             onMouseLeave={() => { keysPressedRef.current['d'] = false; }}
             onTouchStart={(e) => { e.preventDefault(); keysPressedRef.current['d'] = true; }}
             onTouchEnd={(e) => { e.preventDefault(); keysPressedRef.current['d'] = false; }}
-            className="w-11 h-11 bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-sm shadow-xl cursor-pointer"
+            className={`${isMobile ? 'w-12 h-12' : 'w-11 h-11'} bg-black/85 hover:bg-black active:bg-yellow-400 active:text-black border-2 border-white/30 rounded-xl flex items-center justify-center text-white font-black text-base shadow-xl cursor-pointer`}
           >
             ▶
           </button>
@@ -679,13 +721,19 @@ export const World3DScene: React.FC<World3DSceneProps> = ({
         onClick={() => {
           setIsSprinting((prev) => !prev);
         }}
-        className={`absolute bottom-6 right-6 z-20 px-4 py-2.5 rounded-xl border-2 font-black text-xs uppercase shadow-xl cursor-pointer pointer-events-auto transition-all ${
+        className={`absolute ${
+          player.storyFlags?.['map_unlocked']
+            ? isMobile
+              ? 'bottom-[116px] right-3'
+              : 'bottom-[144px] right-3 sm:right-4'
+            : 'bottom-5 right-4 sm:bottom-6 sm:right-6'
+        } z-20 min-h-[44px] px-4 py-2.5 rounded-xl border-2 font-black text-xs uppercase shadow-xl cursor-pointer pointer-events-auto transition-all ${
           isSprinting
             ? 'bg-yellow-400 text-black border-yellow-300 shadow-[0_0_15px_rgba(250,204,21,0.8)]'
             : 'bg-black/80 text-white border-white/30 hover:bg-black/90'
         }`}
       >
-        {isSprinting ? 'CORRENDO - ATIVO' : 'CORRER - SHIFT'}
+        {isSprinting ? 'CORRENDO - ATIVO' : isMobile ? 'CORRER' : 'CORRER - SHIFT'}
       </button>
     </div>
   );

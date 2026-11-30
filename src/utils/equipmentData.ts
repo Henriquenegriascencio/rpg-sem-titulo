@@ -281,25 +281,22 @@ export const calculateHeroFF6Stats = (hero: Hero, equipmentOverride?: HeroEquipm
   let baseVigor = base.vigor ?? (base.for ?? 16);
   let baseMagPwr = base.magPwr ?? (base.int ?? 12);
 
-  // REGRA ESPECIAL DE CLASSE: MONGE & MESTRE
-  // "Lutador desarmado. Causa muito dano com os punhos (quanto menos armas e armaduras pesadas usar, mais forte fica)."
-  // "Mestre: Aumenta ainda mais o dano dos socos desarmados."
+  // REGRA ESPECIAL DE CLASSE: MONGE E MESTRE
+  // Dano desarmado e defesa passiva rebalanceados para evitar escalonamento excessivo
   const isMonkFamily = hero.heroClass === 'Monge' || hero.heroClass === 'Mestre' || hero.heroClass === 'Lutador';
   if (isMonkFamily) {
     const isMaster = hero.heroClass === 'Mestre';
     const isBareHanded = !eq.rHand;
     const isUnshielded = !eq.lHand;
-    const hasHeavyArmor = eq.body?.name.includes('Aco') || eq.body?.name.includes('Cota');
+    const hasHeavyArmor = eq.body?.name.includes('Aco') || eq.body?.name.includes('Cota') || eq.body?.name.includes('Mitril') || eq.body?.name.includes('Dragao');
 
     if (isBareHanded) {
-      // Bonus massivo de punhos desarmados baseado no nivel e vigor
-      const unarmedBonus = (hero.level * (isMaster ? 6 : 4)) + Math.round(baseVigor * (isMaster ? 1.4 : 1.0));
+      const unarmedBonus = Math.round(hero.level * (isMaster ? 2.5 : 1.5)) + Math.round(baseVigor * (isMaster ? 0.55 : 0.35));
       baseBatPwr += unarmedBonus;
     }
     if (isUnshielded && !hasHeavyArmor) {
-      // Bonus de agilidade e reflexos por nao carregar armadura pesada
-      baseSpeed += isMaster ? 6 : 4;
-      baseDefense += Math.round(hero.level * (isMaster ? 3 : 2));
+      baseSpeed += isMaster ? 3 : 2;
+      baseDefense += Math.round(hero.level * (isMaster ? 1.1 : 0.7));
     }
   }
 
@@ -312,6 +309,19 @@ export const calculateHeroFF6Stats = (hero: Hero, equipmentOverride?: HeroEquipm
     vigor: baseVigor + bonusVigor,
     magPwr: baseMagPwr + bonusMagPwr,
   };
+};
+
+export const isMageHeroClass = (heroClass?: string): boolean => {
+  if (!heroClass) return false;
+  return heroClass.includes('Mago') || heroClass === 'Alquimista';
+};
+
+export const getMpGainPerLevel = (heroClass?: string): number => {
+  return isMageHeroClass(heroClass) ? 9 : 14;
+};
+
+export const getPromotionMpBonus = (heroClass?: string): number => {
+  return isMageHeroClass(heroClass) ? 25 : 40;
 };
 
 export const applyEquipmentToHero = (hero: Hero, equipmentOverride?: HeroEquipment): Hero => {
@@ -353,4 +363,3 @@ export const applyEquipmentToHero = (hero: Hero, equipmentOverride?: HeroEquipme
     stats: updatedStats,
   };
 };
-

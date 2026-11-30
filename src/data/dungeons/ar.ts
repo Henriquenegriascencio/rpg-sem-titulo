@@ -336,11 +336,11 @@ export const dungeonAr: DungeonArea = {
         y: 11,
         type: 'boss_ar',
         isMiniBoss: true,
-        stats: { hp: 950, maxHp: 950, mp: 140, maxMp: 140, sp: 0, maxSp: 100, batPwr: 46, def: 30, magDef: 36, mBlock: 26, vel: 15, vigor: 28, magPwr: 42, mov: 3, for: 28, int: 42 },
+        stats: { hp: 6800, maxHp: 6800, mp: 220, maxMp: 220, sp: 0, maxSp: 100, batPwr: 76, def: 42, magDef: 48, mBlock: 30, vel: 19, vigor: 46, magPwr: 64, mov: 3, for: 46, int: 64 },
         weapon: WEAPONS.cajado_anciao,
         emoji: '',
-        goldReward: 700,
-        expReward: 750
+        goldReward: 2000,
+        expReward: 2300
       }
     },
     {
@@ -381,11 +381,11 @@ export const dungeonAr: DungeonArea = {
         y: 8,
         type: 'boss_ar',
         isBoss: true,
-        stats: { hp: 1650, maxHp: 1650, mp: 200, maxMp: 200, sp: 0, maxSp: 100, batPwr: 52, def: 34, magDef: 40, mBlock: 32, vel: 16, vigor: 32, magPwr: 48, mov: 3, for: 32, int: 48 },
+        stats: { hp: 8800, maxHp: 8800, mp: 300, maxMp: 300, sp: 0, maxSp: 100, batPwr: 86, def: 48, magDef: 54, mBlock: 34, vel: 21, vigor: 54, magPwr: 74, mov: 3, for: 54, int: 74 },
         weapon: WEAPONS.espada_flamejante,
         emoji: '',
-        goldReward: 950,
-        expReward: 1150
+        goldReward: 3000,
+        expReward: 3400
       }
     }
   ]

@@ -3,7 +3,7 @@ import { ChestLoot } from '../dungeons/types';
 
 export type { TownNPC };
 
-export type TownBuildingType = 'HOUSE' | 'SHOP' | 'INN' | 'TOOLSMITH';
+export type TownBuildingType = 'CASTLE' | 'HOUSE' | 'SHOP' | 'INN' | 'TOOLSMITH';
 
 export type TownBuildingConfig = {
   townId: string;

@@ -4,15 +4,22 @@ import { CORNELIA_FORGE_EQUIPMENT } from '../../utils/equipmentData';
 import { TownArea } from './types';
 
 // CIDADE DE CORNELIA: Capital Real Fortificada de Eldoria
-// Mapa exterior assimetrico 34x22 com canal real, 3 pontes, praca da fonte e 4 distritos
+// Mapa exterior assimetrico 34x29 com Castelo Real ao norte, canal, 3 pontes, praca da fonte e 4 distritos
 
 const exteriorMapRaw: string[] = [
   "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-  "W.GGGG..L.....GGGGGG.....L..GGGG.W",
+  "W.GGGG..L..HHHHHHHHHHH..L..GGGG..W",
+  "W..........HHHHHHHHHHH...........W",
+  "W..TT......HHHHHHHHHHH......TT...W",
+  "W..TT......HHHHHHHHHHH......TT...W",
+  "W..........HHHHHHHHHHH...........W",
+  "W.....L....................L.....W",
+  "W..GGGGGGGG............GGGGGGGG..W",
+  "W.GGGG..L...GG......GG....L.GGGG.W",
   "W.HHHHHHH....G......G.......L..GXW",
   "W.HHHHHHH....G..~~..G..PPPPPPP...W",
   "W.HHHHHHH....G..~~..G..PPPPPPP.G.W",
-  "W.HHHHHHH....L.GGGG.L..PPPPPPP.G.W",
+  "W.HHHHHHH....L.G..G.L..PPPPPPP.G.W",
   "W.....L....................L.....W",
   "W..GGG....................GGG....W",
   "W.~~~~BB~~~~~~~BB~~~~~~~~BB~~~~~.W",
@@ -29,6 +36,28 @@ const exteriorMapRaw: string[] = [
   "W.X....GGGG..........GGGG.....TT.W",
   "W......GGGG...<<<<...GGGG.....TT.W",
   "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+];
+
+// 0. CORNELIA - CASTELO DE CORNELIA (24x18): Salao do Trono Real com tapete vermelho, pilares e arquivos
+const interiorCastleRaw: string[] = [
+  "WWWWWWWWWWWWWWWWWWWWWWWW",
+  "W.BB..W....NN....W..BB.W",
+  "W.....W...NNNN...W.....W",
+  "W..........NN..........W",
+  "W..W.......NN.......W..W",
+  "W..........NN..........W",
+  "W..........NN..........W",
+  "W..W.......NN.......W..W",
+  "W..........NN..........W",
+  "W..........NN..........W",
+  "W..W.......NN.......W..W",
+  "W.TT.......NN.......TT.W",
+  "W.TT.......NN.......TT.W",
+  "W..........NN..........W",
+  "W.X........NN........X.W",
+  "W..........NN..........W",
+  "W.........<<<<.........W",
+  "WWWWWWWWWWWWWWWWWWWWWWWW"
 ];
 
 // 1. CORNELIA - MANSAO DE CORNELIA (24x16): Ala de estudos, salao da lareira e suite nobre
@@ -118,15 +147,90 @@ export const townCornelia: TownArea = {
   subtitle: 'Capital Real Fortificada de Eldoria',
   welcomeMessage: 'Bem-vindo a Cornelia! A imponente capital fortificada protegida pela guarda real.',
   innCost: 0,
-  entranceSpawn: { x: 15, y: 18 },
+  entranceSpawn: { x: 16, y: 25 },
   exteriorMap: exteriorMapRaw.map(row => row.split('') as MapTile[]),
   buildings: [
-    { townId: 'TOWN_CORNELIA', type: 'HOUSE', name: 'Mansao de Cornelia', minX: 2, maxX: 8, minY: 2, maxY: 5, doorstepX: 5, doorstepY: 6, interiorMap: 'INTERIOR_CORNELIA_HOUSE' },
-    { townId: 'TOWN_CORNELIA', type: 'SHOP', name: 'Emporio de Magias', minX: 23, maxX: 29, minY: 3, maxY: 5, doorstepX: 26, doorstepY: 6, interiorMap: 'INTERIOR_CORNELIA_SHOP' },
-    { townId: 'TOWN_CORNELIA', type: 'TOOLSMITH', name: 'Forja Real de Cornelia', minX: 2, maxX: 8, minY: 12, maxY: 15, doorstepX: 5, doorstepY: 16, interiorMap: 'INTERIOR_CORNELIA_TOOLSMITH' },
-    { townId: 'TOWN_CORNELIA', type: 'INN', name: 'Estalagem do Reino', minX: 21, maxX: 28, minY: 13, maxY: 15, doorstepX: 25, doorstepY: 16, interiorMap: 'INTERIOR_CORNELIA_INN' }
+    { townId: 'TOWN_CORNELIA', type: 'CASTLE', name: 'Castelo de Cornelia', minX: 11, maxX: 21, minY: 1, maxY: 5, doorstepX: 16, doorstepY: 6, interiorMap: 'INTERIOR_CORNELIA_CASTLE' },
+    { townId: 'TOWN_CORNELIA', type: 'HOUSE', name: 'Mansao de Cornelia', minX: 2, maxX: 8, minY: 9, maxY: 12, doorstepX: 5, doorstepY: 13, interiorMap: 'INTERIOR_CORNELIA_HOUSE' },
+    { townId: 'TOWN_CORNELIA', type: 'SHOP', name: 'Emporio de Magias', minX: 23, maxX: 29, minY: 10, maxY: 12, doorstepX: 26, doorstepY: 13, interiorMap: 'INTERIOR_CORNELIA_SHOP' },
+    { townId: 'TOWN_CORNELIA', type: 'TOOLSMITH', name: 'Forja Real de Cornelia', minX: 2, maxX: 8, minY: 19, maxY: 22, doorstepX: 5, doorstepY: 23, interiorMap: 'INTERIOR_CORNELIA_TOOLSMITH' },
+    { townId: 'TOWN_CORNELIA', type: 'INN', name: 'Estalagem do Reino', minX: 21, maxX: 28, minY: 20, maxY: 22, doorstepX: 25, doorstepY: 23, interiorMap: 'INTERIOR_CORNELIA_INN' }
   ],
   interiors: {
+    INTERIOR_CORNELIA_CASTLE: {
+      name: 'Castelo de Cornelia',
+      subtitle: 'Sala do Trono Real',
+      welcomeMessage: 'Voce entrou na majestosa Sala do Trono do Castelo de Cornelia, onde o Rei aguarda.',
+      entranceSpawn: { x: 11, y: 15 },
+      map: interiorCastleRaw.map(row => row.split('') as MapTile[]),
+      npcs: [
+        {
+          id: 'cornelia_king',
+          name: 'Rei de Cornelia',
+          role: 'Monarca Generico do Reino',
+          avatar: '',
+          x: 11,
+          y: 3,
+          movementType: 'STATIONARY',
+          facingDir: 0,
+          spriteType: 'NOBLE',
+          dialogue: [
+            'Oh, bravos aventureiros! Eu sou o Rei de Cornelia, governante generico destas terras!',
+            'Como disse antes, a Ponte Real depois da Caverna do Preludio so pode ser abaixada quando a Gargula do Preludio for derrotada.',
+            'Cruzem a ponte do rio ao leste, entrem na Caverna do Preludio e retornem aqui com a vitoria!'
+          ]
+        },
+        {
+          id: 'cornelia_castle_guard_l',
+          name: 'Guarda Real Alistair',
+          role: 'Sentinela do Trono',
+          avatar: '',
+          x: 9,
+          y: 4,
+          movementType: 'STATIONARY',
+          facingDir: 0,
+          spriteType: 'GUARD',
+          dialogue: [
+            'Mantenham a compostura diante de Sua Majestade!',
+            'Ele ensaiou o discurso dramatico sobre a Gargula do Preludio a semana inteira!'
+          ]
+        },
+        {
+          id: 'cornelia_castle_guard_r',
+          name: 'Guarda Real Bertram',
+          role: 'Sentinela do Trono',
+          avatar: '',
+          x: 14,
+          y: 4,
+          movementType: 'STATIONARY',
+          facingDir: 0,
+          spriteType: 'GUARD',
+          dialogue: [
+            'Ninguem passa pela Ponte Real alem da Caverna do Preludio sem autorizacao expressa do trono!',
+            'Assim que a Gargula do Preludio cair, Sua Majestade prometeu liberar a ponte e entregar um mapa antigo do reino.'
+          ]
+        },
+        {
+          id: 'cornelia_castle_chancellor',
+          name: 'Conselheiro Genildo',
+          role: 'Conselheiro Real',
+          avatar: '',
+          x: 6,
+          y: 11,
+          movementType: 'TURN_ONLY',
+          facingDir: 3,
+          spriteType: 'ELDER',
+          dialogue: [
+            'A burocracia do reino de Cornelia segue estritamente o manual de todo RPG classico.',
+            'Primeiro voces conversam com o Rei, depois enfrentam o chefe da primeira caverna e so entao ganham uma ponte abaixada e um mapa!'
+          ]
+        }
+      ],
+      chests: {
+        'INTERIOR_CORNELIA_CASTLE_2_14': { type: 'gold', gold: 200, name: '200 Moedas do Tesouro Real' },
+        'INTERIOR_CORNELIA_CASTLE_21_14': { type: 'item', itemId: 'hi_pocao', name: 'Hi-Pocao da Coroa' }
+      }
+    },
     INTERIOR_CORNELIA_HOUSE: {
       name: 'Mansao de Cornelia',
       subtitle: 'Residencia de Dona Marta e Lord Aldus',
@@ -261,20 +365,77 @@ export const townCornelia: TownArea = {
   },
   npcs: [
     {
+      id: 'cornelia_gate_guard_1',
+      name: 'Guarda do Portao Marcos',
+      role: 'Sentinela da Entrada Sul',
+      avatar: '',
+      x: 14,
+      y: 25,
+      movementType: 'STATIONARY',
+      facingDir: 0,
+      spriteType: 'GUARD',
+      dialogue: [
+        'Saudacoes, bravos viajantes! Sejam bem-vindos a Cidade de Cornelia!',
+        'Siga pela avenida central atraves da ponte do canal ate o grande Castelo de Cornelia ao norte. Sua Majestade aguarda por herois!'
+      ]
+    },
+    {
+      id: 'cornelia_gate_guard_2',
+      name: 'Guarda do Portao Bruno',
+      role: 'Sentinela da Entrada Sul',
+      avatar: '',
+      x: 18,
+      y: 25,
+      movementType: 'STATIONARY',
+      facingDir: 0,
+      spriteType: 'GUARD',
+      dialogue: [
+        'Alto la! Oh, voces tem cara de protagonistas de aventura!',
+        'Apresentem-se no Castelo de Cornelia ao norte antes de sair rumo a Caverna do Preludio no leste!'
+      ]
+    },
+    {
+      id: 'cornelia_castle_guard_ext_1',
+      name: 'Sentinela Real Hector',
+      role: 'Guarda do Castelo',
+      avatar: '',
+      x: 13,
+      y: 6,
+      movementType: 'STATIONARY',
+      facingDir: 0,
+      spriteType: 'GUARD',
+      dialogue: [
+        'Aqui esta a entrada do Castelo de Cornelia! Entrem pela porta central para falar com o Rei.'
+      ]
+    },
+    {
+      id: 'cornelia_castle_guard_ext_2',
+      name: 'Sentinela Real Lucas',
+      role: 'Guarda do Castelo',
+      avatar: '',
+      x: 19,
+      y: 6,
+      movementType: 'STATIONARY',
+      facingDir: 0,
+      spriteType: 'GUARD',
+      dialogue: [
+        'Sua Majestade esta no trono logo adentro. Ele nao para de falar sobre a Gargula do Preludio.'
+      ]
+    },
+    {
       id: 'cornelia_elder',
       name: 'Lord Aldus',
       role: 'Governador do Reino',
       avatar: '',
       x: 16,
-      y: 6,
+      y: 13,
       movementType: 'TURN_ONLY',
       facingDir: 0,
       spriteType: 'elder',
       dialogue: [
-        'Saudacoes, herois de Eldoria! Nosso reino corre perigo mortal com as trevas despertando.',
-        'Preciso que voces marchem ate a Caverna do Preludio no leste para derrotar o guardiao ancestral e obter o Selo de Cobre.',
-        'A ponte real que leva ao leste esta trancada pela guarda e so abrira quando trouxerem o selo sagrado!',
-        'Equipem-se nas lojas locais e levem o Estandarte da Guarda Real vendido em nosso emporio!'
+        'Saudacoes, herois de Eldoria! O Rei de Cornelia espera por voces logo ali ao norte, dentro do Castelo!',
+        'A ponte do rio ate a Caverna do Preludio no leste esta livre, mas a Ponte Real que leva alem dela permanece erguida ate a Gargula do Preludio ser derrotada!',
+        'Equipem-se nas lojas locais e falem com Sua Majestade antes de partir!'
       ]
     },
     {
@@ -283,16 +444,16 @@ export const townCornelia: TownArea = {
       role: 'Capitao da Guarda',
       avatar: '',
       x: 14,
-      y: 17,
+      y: 24,
       movementType: 'WALK_HORIZONTAL',
       facingDir: 3,
       spriteType: 'guard',
-      minX: 9,
-      maxX: 19,
+      minX: 10,
+      maxX: 20,
       dialogue: [
         'Patrulho o calcadao principal mantendo a seguranca dos cidadaos e dos mercadores.',
         'Nossa loja do nordeste vende o Estandarte Real de Cornelia, uma ferramenta de combate que fortalece o ataque e defesa de todo o grupo!',
-        'Comprem armamentos de aco na forja do sudoeste antes de encarar as feras la fora!'
+        'Comprem armamentos de aco na forja do sudoeste antes de encarar a Gargula do Preludio!'
       ]
     },
     {
@@ -301,14 +462,14 @@ export const townCornelia: TownArea = {
       role: 'Historiadora Real',
       avatar: '',
       x: 21,
-      y: 5,
+      y: 12,
       movementType: 'WALK_VERTICAL',
       facingDir: 2,
       spriteType: 'scholar',
-      minY: 3,
-      maxY: 7,
+      minY: 10,
+      maxY: 14,
       dialogue: [
-        'Cornelia e o coracao do continente. Nossos registros guardam a memoria dos quatro cristais elementais.',
+        'Cornelia e o coracao do continente. O Castelo ao norte guarda mapas antigos do reino que o Rei entrega apenas a quem ajuda a coroa.',
         'Dizem que no porto de Pravoca ha ferramentas de combate unicas que nao existem em nenhuma outra cidade.',
         'Visitem cada cidade com atencao para descobrir itens exclusivos para sua jornada!'
       ]
@@ -319,14 +480,14 @@ export const townCornelia: TownArea = {
       role: 'Mercador Viajante',
       avatar: '',
       x: 10,
-      y: 5,
+      y: 12,
       movementType: 'WALK_VERTICAL',
       facingDir: 2,
       spriteType: 'citizen_m',
-      minY: 3,
-      maxY: 7,
+      minY: 10,
+      maxY: 14,
       dialogue: [
-        'Vim de terras distantes para admirar a arquitetura real de Cornelia e seu grande canal.',
+        'Vim de terras distantes para admirar o Castelo de Cornelia e seu grande canal.',
         'O Tonico Revitalizante Real vendido aqui restaura vida e pontos especiais na hora da batalha.',
         'Aproveitem o descanso na estalagem do sudeste para recuperar todas as forcas sem custo!'
       ]
@@ -337,12 +498,12 @@ export const townCornelia: TownArea = {
       role: 'Garota Sonhadora',
       avatar: '',
       x: 12,
-      y: 18,
+      y: 24,
       movementType: 'TURN_ONLY',
       facingDir: 0,
       spriteType: 'kid',
       dialogue: [
-        'A fonte na praca norte e muito refrescante!',
+        'A fonte na praca e muito refrescante e o castelo atras dela e enorme!',
         'Quando eu crescer quero ser uma grande maga e aprender todos os feiticos de Eldoria!'
       ]
     }
@@ -367,7 +528,7 @@ export const townCornelia: TownArea = {
   ],
   toolsmithEquipment: CORNELIA_FORGE_EQUIPMENT,
   chests: {
-    'TOWN_CORNELIA_32_2': { type: 'gold', gold: 100, name: '100 Moedas da Fonte de Cornelia' },
-    'TOWN_CORNELIA_2_19': { type: 'item', itemId: 'pocao', name: 'Pocao dos Guardas de Cornelia' }
+    'TOWN_CORNELIA_32_9': { type: 'gold', gold: 100, name: '100 Moedas da Fonte de Cornelia' },
+    'TOWN_CORNELIA_2_26': { type: 'item', itemId: 'pocao', name: 'Pocao dos Guardas de Cornelia' }
   }
 };

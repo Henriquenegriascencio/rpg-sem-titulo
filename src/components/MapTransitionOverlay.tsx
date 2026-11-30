@@ -7,6 +7,7 @@ export const MAP_TITLES: Record<string, { label: string; subtitle?: string }> = 
   TOWN_CORNELIA: { label: 'CIDADE DE CORNELIA', subtitle: 'Area Urbana Fortificada' },
   TOWN_PRAVOCA: { label: 'CIDADE DE PRAVOCA', subtitle: 'Area Portuaria do Leste' },
   TOWN_GAIA: { label: 'CIDADE DE GAIA', subtitle: 'Area Sagrada dos Sabios' },
+  INTERIOR_CORNELIA_CASTLE: { label: 'CASTELO DE CORNELIA', subtitle: 'Sala do Trono Real' },
   INTERIOR_CORNELIA_HOUSE: { label: 'RESIDENCIA DE CORNELIA', subtitle: 'Area Residencial' },
   INTERIOR_CORNELIA_SHOP: { label: 'LOJA DE ITENS E MAGIAS', subtitle: 'Area Comercial' },
   INTERIOR_CORNELIA_TOOLSMITH: { label: 'FORJA E FERRAMENTEIRO', subtitle: 'Area Artesanal' },
@@ -68,22 +69,22 @@ export const MapTransitionOverlay: React.FC<MapTransitionOverlayProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.28, ease: 'easeInOut' }}
-          className="fixed inset-0 z-[999] bg-black flex flex-col items-center justify-center select-none pointer-events-auto"
+          transition={{ duration: 0.24, ease: 'easeInOut' }}
+          className="fixed inset-0 z-[999] bg-black flex flex-col items-center justify-center px-4 select-none pointer-events-auto"
         >
           {label && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 8 }}
+              initial={{ opacity: 0, scale: 0.94, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 1.05, y: -8 }}
-              transition={{ duration: 0.35, delay: 0.08 }}
-              className="text-center px-6 py-4 rounded-xl border-2 border-yellow-500/80 bg-gradient-to-b from-[#0a1140] to-[#02051e] shadow-[0_0_35px_rgba(234,179,8,0.35)]"
+              exit={{ opacity: 0, scale: 1.03, y: -6 }}
+              transition={{ duration: 0.28, delay: 0.05 }}
+              className="text-center max-w-[92vw] sm:max-w-xl px-5 py-3.5 sm:px-7 sm:py-4 rounded-xl border-2 border-yellow-500/80 bg-gradient-to-b from-[#0a1140] to-[#02051e] shadow-[0_0_35px_rgba(234,179,8,0.35)]"
             >
-              <div className="text-yellow-400 font-mono font-black text-xl md:text-3xl tracking-widest uppercase drop-shadow-[0_2px_4px_#000]">
+              <div className="text-yellow-400 font-mono font-black text-lg sm:text-2xl md:text-3xl tracking-widest uppercase drop-shadow-[0_2px_4px_#000]">
                 {label}
               </div>
               {subtitle && (
-                <div className="text-slate-300 font-mono font-bold text-xs md:text-sm tracking-wider mt-1 drop-shadow-[0_1px_2px_#000]">
+                <div className="text-slate-300 font-mono font-bold text-xs sm:text-sm tracking-wider mt-1 drop-shadow-[0_1px_2px_#000]">
                   {subtitle}
                 </div>
               )}

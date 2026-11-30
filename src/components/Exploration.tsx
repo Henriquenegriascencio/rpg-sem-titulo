@@ -1,13 +1,15 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { Player, EnemyType, MapTile, MapId, Hero, HeroClass, TownNPC, NPCMovementType, NPCSpriteType } from '../types';
+import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
+import { Player, EnemyType, MapTile, MapId, Hero, HeroClass, TownNPC, NPCMovementType, NPCSpriteType, Cutscene } from '../types';
 import { MAPS, TILE_SIZE, ENEMY_TEMPLATES } from '../constants';
 import { generateTextures } from '../utils/textures';
 import { MinimapOverlay } from './MinimapOverlay';
-import { TOWN_CONFIGS, TOWNS_CONFIG, getTownBuildingAt, getTownBuildingByDoorstep, getTownBuildingByInterior } from '../data/townData';
+import { TOWN_CONFIGS, TOWNS_CONFIG, getTownBuildingAt } from '../data/townData';
 import { getCompanionForestDialogue } from '../utils/dialogueAdapter';
 import { useGameState } from '../context/GameStateContext';
+import { useDeviceMode } from '../context/DeviceModeContext';
 import { getBossMapSpriteCanvas } from '../utils/bossMapSprites';
 import { drawOverworldTile } from '../utils/overworldTerrain';
+import { soundFX } from '../utils/audio';
 
 type ExplorationProps = {
   mapId: MapId;
@@ -18,9 +20,16 @@ type ExplorationProps = {
   onInteract: (facingDir: FacingDir) => void;
   onInteractNpc?: (npc: TownNPC) => void;
   onEquipWeapon: (wType: string) => void;
+  onBlockedBridge?: () => void;
   isMenuOpen?: boolean;
   onToggleMenu?: () => void;
   isCutsceneActive?: boolean;
+  activeCutscene?: Cutscene | null;
+  cutsceneStepIndex?: number;
+  onCutsceneStepAdvance?: (nextIndex: number) => void;
+  onCutsceneActorPosition?: (x: number, y: number, dir: FacingDir) => void;
+  activeTownNpcPosition?: { x: number; y: number } | null;
+  onDialogPositionHint?: (pos: 'top' | 'bottom') => void;
 };
 
 // Facing directions: 0 = Down, 1 = Up, 2 = Left, 3 = Right
@@ -70,27 +79,38 @@ export const Exploration: React.FC<ExplorationProps> = ({
   onMove, 
   onInteract, 
   onInteractNpc,
-  onEquipWeapon,
+  onBlockedBridge,
   isMenuOpen = false,
   onToggleMenu,
   isCutsceneActive = false,
+  activeCutscene = null,
+  cutsceneStepIndex = 0,
+  onCutsceneStepAdvance,
+  onCutsceneActorPosition,
+  activeTownNpcPosition = null,
+  onDialogPositionHint,
 }) => {
   const { canMove } = useGameState();
+  const { isMobile } = useDeviceMode();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasSizeRef = useRef<{ w: number; h: number }>({ w: 1280, h: 720 });
+  const cameraSnapshotRef = useRef<{ cameraX: number; cameraY: number; zoom: number }>({ cameraX: 0, cameraY: 0, zoom: 1.3 });
   const textures = useMemo(() => generateTextures(TILE_SIZE), []);
 
-  // Mode 7 / 3D tilt option: enabled by default on OVERWORLD
-  const [isTilted, setIsTilted] = useState(mapId === 'OVERWORLD');
+  // Mode 7 / 3D tilt option: enabled by default on OVERWORLD in PC mode; flat crisp 2D on mobile by default
+  const [isTilted, setIsTilted] = useState(mapId === 'OVERWORLD' && !isMobile);
   const [facingDirState, setFacingDirState] = useState<FacingDir>(0);
+  const [activeDpadDir, setActiveDpadDir] = useState<FacingDir | null>(null);
 
-  // Keep tilt synced with OVERWORLD
+  // Keep tilt synced with OVERWORLD on PC; keep crisp flat view on mobile by default
   useEffect(() => {
-    if (mapId === 'OVERWORLD') {
+    if (mapId === 'OVERWORLD' && !isMobile) {
       setIsTilted(true);
     } else {
       setIsTilted(false);
     }
-  }, [mapId]);
+  }, [mapId, isMobile]);
 
   // Use only player-created party
   const partyHeroes = useMemo<Hero[]>(() => {
@@ -133,8 +153,12 @@ export const Exploration: React.FC<ExplorationProps> = ({
     { x: player.x, y: player.y, dir: 0 },
   ]);
 
-  // Track active held directional keys
+  // Track active held directional keys and mobile tap path
   const heldKeysRef = useRef<Set<string>>(new Set());
+  const tapPathRef = useRef<Array<{ dx: number; dy: number }>>([]);
+  const pendingTapInteractRef = useRef<FacingDir | null>(null);
+  const tapMarkerRef = useRef<{ x: number; y: number; endTime: number } | null>(null);
+  const bridgeBlockCooldownRef = useRef(0);
 
   // Refs for instantaneous 60fps checks without tearing down the render loop
   const isMenuOpenRef = useRef(isMenuOpen);
@@ -144,6 +168,53 @@ export const Exploration: React.FC<ExplorationProps> = ({
   const canMoveRef = useRef(canMove);
   canMoveRef.current = canMove;
   const lastMapIdRef = useRef(mapId);
+  const playerPosRef = useRef({ x: player.x, y: player.y });
+  playerPosRef.current = { x: player.x, y: player.y };
+  const playerStoryFlagsRef = useRef(player.storyFlags);
+  playerStoryFlagsRef.current = player.storyFlags;
+  const onBlockedBridgeRef = useRef(onBlockedBridge);
+  onBlockedBridgeRef.current = onBlockedBridge;
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
+
+  // Choreographed Cutscene Director refs
+  const activeCutsceneRef = useRef<Cutscene | null>(activeCutscene);
+  activeCutsceneRef.current = activeCutscene;
+  const cutsceneStepIndexRef = useRef<number>(cutsceneStepIndex);
+  cutsceneStepIndexRef.current = cutsceneStepIndex;
+  const onCutsceneStepAdvanceRef = useRef(onCutsceneStepAdvance);
+  onCutsceneStepAdvanceRef.current = onCutsceneStepAdvance;
+  const onCutsceneActorPositionRef = useRef(onCutsceneActorPosition);
+  onCutsceneActorPositionRef.current = onCutsceneActorPosition;
+  const activeTownNpcPositionRef = useRef(activeTownNpcPosition);
+  activeTownNpcPositionRef.current = activeTownNpcPosition;
+  const onDialogPositionHintRef = useRef(onDialogPositionHint);
+  onDialogPositionHintRef.current = onDialogPositionHint;
+  const lastDialogPosHintRef = useRef<'top' | 'bottom' | null>(null);
+  const isCutsceneStepMovingRef = useRef(false);
+  const cameraOverrideRef = useRef<{ active: boolean; x: number; y: number } | null>(null);
+  const cameraShakeRef = useRef<{ endTime: number; intensity: number } | null>(null);
+  const activeEmotesRef = useRef<Array<{ actorId: string; emote: '!' | '?' | '...' | 'heart' | 'sweat'; endTime: number }>>([]);
+  const stepRuntimeRef = useRef<{
+    cutsceneId: string;
+    stepIndex: number;
+    startTime: number;
+    panFromX: number;
+    panFromY: number;
+    actorMoveFromX: number;
+    actorMoveFromY: number;
+    stepCompleted: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!activeCutscene || !activeCutscene.steps || activeCutscene.steps.length === 0) {
+      isCutsceneStepMovingRef.current = false;
+      cameraOverrideRef.current = null;
+      cameraShakeRef.current = null;
+      activeEmotesRef.current = [];
+      stepRuntimeRef.current = null;
+    }
+  }, [activeCutscene]);
 
   // Dynamic NPCs State
   const npcsRef = useRef<DynamicNPC[]>([]);
@@ -163,7 +234,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
         forestNpcs.push({
           id: 'forest_companion_1',
           name: comp1.name,
-          role: comp1.heroClass || 'Arcanista',
+          role: comp1.heroClass || 'Mago Negro',
           dialogue: [getCompanionForestDialogue(comp1, leaderName)],
           spriteType: 'CITIZEN',
           movementType: 'TURN_ONLY',
@@ -195,7 +266,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
         forestNpcs.push({
           id: 'forest_companion_2',
           name: comp2.name,
-          role: comp2.heroClass || 'Arqueiro',
+          role: comp2.heroClass || 'Ladrao',
           dialogue: [getCompanionForestDialogue(comp2, leaderName)],
           spriteType: 'CITIZEN',
           movementType: 'TURN_ONLY',
@@ -227,7 +298,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
         forestNpcs.push({
           id: 'forest_companion_3',
           name: comp3.name,
-          role: comp3.heroClass || 'Alquimista',
+          role: comp3.heroClass || 'Mago Branco',
           dialogue: [getCompanionForestDialogue(comp3, leaderName)],
           spriteType: 'CITIZEN',
           movementType: 'TURN_ONLY',
@@ -309,9 +380,11 @@ export const Exploration: React.FC<ExplorationProps> = ({
     const distY = Math.abs(player.y - currentLeader.y);
     const dist = Math.max(distX, distY);
 
-    // Only re-sync trail if the map actually changed or if a genuine teleport occurred (> 1 tile away and not in an active step)
-    if (mapChanged || (dist > 1 && !isMovingRef.current)) {
+    // Re-sync trail if map changed or if player coords diverged (e.g. teleport or move rejected) while stationary
+    if (mapChanged || (dist >= 1 && !isMovingRef.current && !isCutsceneStepMovingRef.current)) {
       isMovingRef.current = false;
+      tapPathRef.current = [];
+      pendingTapInteractRef.current = null;
       stepStartPosRef.current = { x: player.x, y: player.y };
       stepTargetPosRef.current = { x: player.x, y: player.y };
       trailRef.current = [
@@ -329,12 +402,45 @@ export const Exploration: React.FC<ExplorationProps> = ({
     }
   }, [player.x, player.y, mapId]);
 
-  // Immediately clear held keys when dialog, cutscene, menu opens, or movement is locked
+  // Immediately clear held keys and queued tap paths when dialog, cutscene, menu opens, or movement is locked
   useEffect(() => {
     if (isMenuOpen || isCutsceneActive || !canMove) {
       heldKeysRef.current.clear();
+      tapPathRef.current = [];
+      pendingTapInteractRef.current = null;
+      setActiveDpadDir(null);
     }
   }, [isMenuOpen, isCutsceneActive, canMove]);
+
+  const triggerInteract = useCallback((explicitDir?: FacingDir) => {
+    if (isMenuOpenRef.current || isCutsceneActiveRef.current || !canMoveRef.current) return;
+    const curDir = explicitDir !== undefined ? explicitDir : leaderDirRef.current;
+    if (explicitDir !== undefined) {
+      leaderDirRef.current = explicitDir;
+      trailRef.current[0].dir = explicitDir;
+      visualPositionsRef.current[0].dir = explicitDir;
+      setFacingDirState(explicitDir);
+    }
+    const dx = curDir === 3 ? 1 : curDir === 2 ? -1 : 0;
+    const dy = curDir === 0 ? 1 : curDir === 1 ? -1 : 0;
+    const facingX = playerPosRef.current.x + dx;
+    const facingY = playerPosRef.current.y + dy;
+
+    const targetNpc = npcsRef.current.find(n =>
+      (n.x === facingX && n.y === facingY) ||
+      (n.isMoving && n.targetX === facingX && n.targetY === facingY) ||
+      (Math.round(n.visualX) === facingX && Math.round(n.visualY) === facingY)
+    );
+    if (targetNpc) {
+      targetNpc.facingDir = curDir === 0 ? 1 : curDir === 1 ? 0 : curDir === 2 ? 3 : 2;
+      if (onInteractNpc) {
+        onInteractNpc(targetNpc);
+        return;
+      }
+    }
+
+    onInteract(curDir);
+  }, [onInteract, onInteractNpc]);
 
   // Input event listeners
   useEffect(() => {
@@ -356,29 +462,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
 
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E' || e.key === 'z' || e.key === 'Z') {
         e.preventDefault();
-        
-        // Turn NPC to face player if interacting directly with them
-        const curDir = leaderDirRef.current;
-        const dx = curDir === 3 ? 1 : curDir === 2 ? -1 : 0;
-        const dy = curDir === 0 ? 1 : curDir === 1 ? -1 : 0;
-        const facingX = player.x + dx;
-        const facingY = player.y + dy;
-
-        const targetNpc = npcsRef.current.find(n => 
-          (n.x === facingX && n.y === facingY) || 
-          (n.isMoving && n.targetX === facingX && n.targetY === facingY) ||
-          (Math.round(n.visualX) === facingX && Math.round(n.visualY) === facingY)
-        );
-        if (targetNpc) {
-          // Face the player
-          targetNpc.facingDir = curDir === 0 ? 1 : curDir === 1 ? 0 : curDir === 2 ? 3 : 2;
-          if (onInteractNpc) {
-            onInteractNpc(targetNpc);
-            return;
-          }
-        }
-
-        onInteract(leaderDirRef.current);
+        triggerInteract();
         return;
       }
 
@@ -417,11 +501,28 @@ export const Exploration: React.FC<ExplorationProps> = ({
     return currentDir;
   };
 
+  const isRoyalBridgeLockedTile = (x: number, y: number): boolean => {
+    const currentMap = MAPS[mapId];
+    if (!currentMap || mapId !== 'OVERWORLD') return false;
+    const tile = currentMap[y]?.[x];
+    return (
+      tile === 'B' &&
+      x >= 84 &&
+      x <= 88 &&
+      (y === 77 || y === 78) &&
+      !playerStoryFlagsRef.current?.['cornelia_bridge_unlocked']
+    );
+  };
+
   // Check if a tile can be stepped into by player
-  const isTileWalkable = (x: number, y: number): boolean => {
+  const isTileWalkable = (x: number, y: number, allowDoorFromX?: number, allowDoorFromY?: number): boolean => {
     const currentMap = MAPS[mapId];
     if (!currentMap || y < 0 || y >= currentMap.length || x < 0 || x >= currentMap[0].length) return false;
     const tile = currentMap[y][x];
+
+    if (isRoyalBridgeLockedTile(x, y)) {
+      return false;
+    }
 
     if (mapId.startsWith('INTERIOR_')) {
       if (tile === 'W' || tile === 'T' || tile === 'I' || tile === 'B' || tile === 'H' || tile === 'E') {
@@ -436,8 +537,8 @@ export const Exploration: React.FC<ExplorationProps> = ({
 
     // In Town: Allow stepping directly onto the front door tile of an establishment ONLY when moving from doorstep into door
     if (mapId.startsWith('TOWN_')) {
-      const curY = trailRef.current[0].y;
-      const curX = trailRef.current[0].x;
+      const curY = allowDoorFromY !== undefined ? allowDoorFromY : trailRef.current[0].y;
+      const curX = allowDoorFromX !== undefined ? allowDoorFromX : trailRef.current[0].x;
       const targetBldg = getTownBuildingAt(mapId, x, y);
       if (targetBldg && targetBldg.doorstepX === x && targetBldg.doorstepY === curY && curX === x && y === targetBldg.maxY) {
         return true;
@@ -445,8 +546,6 @@ export const Exploration: React.FC<ExplorationProps> = ({
     }
 
     // Solid obstacles: M (Mountain), ~ (Water), W (Wall), L (Lantern), P/E/I/H (Building walls and roofs)
-    // Note: chests 'X' are traversable and NOT walls!
-    // Note: 'G' (flowerbed / grama com flor) is fully walkable!
     if (tile === 'M' || tile === '~' || tile === 'W' || tile === 'P' || tile === 'E' || tile === 'I' || tile === 'H' || tile === 'L' || (mapId === 'FOREST_PROLOGUE' && tile === 'T')) {
       return false;
     }
@@ -509,14 +608,14 @@ export const Exploration: React.FC<ExplorationProps> = ({
       (Math.round(n.visualX) === facingX && Math.round(n.visualY) === facingY)
     );
     if (npcInFront) {
-      return { label: `CONVERSAR COM ${npcInFront.name.toUpperCase()}`, icon: '💬' };
+      return { label: `CONVERSAR COM ${npcInFront.name.toUpperCase()}`, icon: '' };
     }
 
     // Living Enemy/Boss check directly in front
     if (!mapId.startsWith('TOWN_') && !mapId.startsWith('INTERIOR_')) {
       const e = enemies.find(en => en.x === facingX && en.y === facingY);
       if (e) {
-        return { label: `DESAFIAR: ${e.name ? e.name.toUpperCase() : 'CHEFE'}`, icon: '⚔' };
+        return { label: `DESAFIAR: ${e.name ? e.name.toUpperCase() : 'CHEFE'}`, icon: '' };
       }
     }
 
@@ -525,19 +624,19 @@ export const Exploration: React.FC<ExplorationProps> = ({
     if (standingTile === 'X') {
       const chestKey = `${mapId}_${player.x}_${player.y}`;
       const isOpened = player.openedChests?.includes(chestKey);
-      return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
     }
 
     const t = currentMap[facingY][facingX];
 
     if (mapId === 'FOREST_PROLOGUE') {
       if (t === '<' || (facingY <= 1 && (facingX === 10 || facingX === 11))) {
-        return { label: 'SAIR DA FLORESTA', icon: '🌲' };
+        return { label: 'SAIR DA FLORESTA', icon: '' };
       }
       if (t === 'X') {
         const chestKey = `${mapId}_${facingX}_${facingY}`;
         const isOpened = player.openedChests?.includes(chestKey);
-        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
       }
       return null;
     }
@@ -545,30 +644,33 @@ export const Exploration: React.FC<ExplorationProps> = ({
     if (mapId.startsWith('INTERIOR_')) {
       const cfg = TOWNS_CONFIG[mapId];
       const shopkeeper = cfg?.npcs[0];
-      const isFacingClerkDesk = shopkeeper && (
+      const isFacingClerkDesk = mapId !== 'INTERIOR_CORNELIA_CASTLE' && shopkeeper && (
         (facingX === shopkeeper.x && facingY === shopkeeper.y) ||
         (t === 'T' && Math.abs(facingX - shopkeeper.x) <= 3 && Math.abs(facingY - shopkeeper.y) <= 2)
       );
 
       if (isFacingClerkDesk && shopkeeper) {
-        if (mapId.includes('_SHOP')) return { label: 'FALAR COM BALCONISTA - LOJA DE ITENS', icon: '✨' };
-        if (mapId.includes('_TOOLSMITH')) return { label: 'FALAR COM FERREIRO - FORJA DE EQUIPAMENTOS', icon: '🗡' };
-        if (mapId.includes('_INN')) return { label: 'FALAR COM ESTALAJADEIRO - POUSADA', icon: '🛏' };
-        if (mapId.includes('_HOUSE')) return { label: `CONVERSAR COM ${shopkeeper.name.toUpperCase()}`, icon: '💬' };
+        if (mapId.includes('_SHOP')) return { label: 'FALAR COM BALCONISTA - LOJA DE ITENS', icon: '' };
+        if (mapId.includes('_TOOLSMITH')) return { label: 'FALAR COM FERREIRO - FORJA DE EQUIPAMENTOS', icon: '' };
+        if (mapId.includes('_INN')) return { label: 'FALAR COM ESTALAJADEIRO - POUSADA', icon: '' };
+        if (mapId.includes('_HOUSE')) return { label: `CONVERSAR COM ${shopkeeper.name.toUpperCase()}`, icon: '' };
       }
 
       if (t === '<') {
-        return { label: 'SAIR PARA A CIDADE', icon: '🚪' };
+        return { label: 'SAIR PARA A CIDADE', icon: '' };
       }
-      if (t === 'T') return { label: 'EXAMINAR MESA DE TRABALHO', icon: '📜' };
-      if (t === 'E') return { label: 'EXAMINAR EQUIPAMENTO DA FORJA', icon: '🗡' };
-      if (t === 'I') return { label: 'EXAMINAR CAMA', icon: '🛏' };
-      if (t === 'B') return { label: 'EXAMINAR ESTANTE DE LIVROS', icon: '📖' };
-      if (t === 'H') return { label: 'EXAMINAR LAREIRA', icon: '🔥' };
+      if (t === 'T') {
+        if (mapId === 'INTERIOR_CORNELIA_CASTLE') return { label: 'EXAMINAR REGISTROS REAIS', icon: '' };
+        return { label: 'EXAMINAR MESA DE TRABALHO', icon: '' };
+      }
+      if (t === 'E') return { label: 'EXAMINAR EQUIPAMENTO DA FORJA', icon: '' };
+      if (t === 'I') return { label: 'EXAMINAR CAMA', icon: '' };
+      if (t === 'B') return { label: 'EXAMINAR ESTANTE DE LIVROS', icon: '' };
+      if (t === 'H') return { label: 'EXAMINAR LAREIRA', icon: '' };
       if (t === 'X') {
         const chestKey = `${mapId}_${facingX}_${facingY}`;
         const isOpened = player.openedChests?.includes(chestKey);
-        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
       }
       return null;
     }
@@ -577,27 +679,27 @@ export const Exploration: React.FC<ExplorationProps> = ({
       // In Town: Show entry prompt ONLY when standing at doorstep and facing the exact entrance door
       const bldg = getTownBuildingAt(mapId, facingX, facingY);
       if (bldg && player.x === bldg.doorstepX && player.y === bldg.doorstepY && facingX === bldg.doorstepX && facingY === bldg.maxY) {
-        return { label: `ENTRAR: ${bldg.name.toUpperCase()}`, icon: '🚪' };
+        return { label: `ENTRAR: ${bldg.name.toUpperCase()}`, icon: '' };
       }
-      if (t === '<') return { label: 'SAIR PARA O MAPA MUNDI', icon: '🚪' };
+      if (t === '<') return { label: 'SAIR PARA O MAPA MUNDI', icon: '' };
       if (t === 'X') {
         const chestKey = `${mapId}_${facingX}_${facingY}`;
         const isOpened = player.openedChests?.includes(chestKey);
-        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
       }
       return null;
     }
 
     if (mapId.startsWith('DUNGEON_')) {
-      if (t === '>') return { label: 'DESCER ESCADAS', icon: '🪜' };
+      if (t === '>') return { label: 'DESCER ESCADAS', icon: '' };
       if (t === '<') {
-        if (mapId.endsWith('_1')) return { label: 'SAIR DA MASMORRA', icon: '🚪' };
-        return { label: 'SUBIR ESCADAS', icon: '🪜' };
+        if (mapId.endsWith('_1')) return { label: 'SAIR DA MASMORRA', icon: '' };
+        return { label: 'SUBIR ESCADAS', icon: '' };
       }
       if (t === 'X') {
         const chestKey = `${mapId}_${facingX}_${facingY}`;
         const isOpened = player.openedChests?.includes(chestKey);
-        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
       }
       return null;
     }
@@ -608,38 +710,59 @@ export const Exploration: React.FC<ExplorationProps> = ({
         const distPravoca = Math.abs(facingX - 110) + Math.abs(facingY - 76);
         const distGaia = Math.abs(facingX - 96) + Math.abs(facingY - 24);
         if (distCornelia <= distPravoca && distCornelia <= distGaia) {
-          return { label: 'ENTRAR NO REINO DE CORNELIA', icon: '🏰' };
+          return { label: 'ENTRAR NO REINO DE CORNELIA', icon: '' };
         } else if (distPravoca <= distGaia) {
-          return { label: 'ENTRAR NO PORTO DE PRAVOCA', icon: '⚓' };
+          return { label: 'ENTRAR NO PORTO DE PRAVOCA', icon: '' };
         } else {
-          return { label: 'ENTRAR NA ALDEIA DE GAIA', icon: '🏔' };
+          return { label: 'ENTRAR NA ALDEIA DE GAIA', icon: '' };
         }
       }
-      if (t === 'P') return { label: 'ENTRAR NO PORTO DE PRAVOCA', icon: '⚓' };
-      if (t === 'G') return { label: 'ENTRAR NA ALDEIA DE GAIA', icon: '🏔' };
-      if (t === '0') return { label: 'ENTRAR NA CAVERNA DO PRELUDIO', icon: '⛰' };
-      if (t === '6') return { label: 'ENTRAR NA CIDADELA DOS DESAFIOS', icon: '🏛' };
-      if (t === '1') return { label: 'ENTRAR NO SANTUARIO DA TERRA', icon: '🌿' };
-      if (t === '2') return { label: 'ENTRAR NO MONTE GULG', icon: '🌋' };
-      if (t === '3') return { label: 'ENTRAR NO SANTUARIO SUBMERSO', icon: '🌊' };
-      if (t === '4') return { label: 'ENTRAR NA TORRE DA MIRAGEM', icon: '⚡' };
-      if (t === '5') return { label: 'ENTRAR NO TEMPLO DO CAOS', icon: '👁' };
+      if (t === 'P') return { label: 'ENTRAR NO PORTO DE PRAVOCA', icon: '' };
+      if (t === 'G') return { label: 'ENTRAR NA ALDEIA DE GAIA', icon: '' };
+      if (t === '0') return { label: 'ENTRAR NA CAVERNA DO PRELUDIO', icon: '' };
+      if (t === '6') return { label: 'ENTRAR NA CIDADELA DOS DESAFIOS', icon: '' };
+      if (t === '1') return { label: 'ENTRAR NO SANTUARIO DA TERRA', icon: '' };
+      if (t === '2') return { label: 'ENTRAR NO MONTE GULG', icon: '' };
+      if (t === '3') return { label: 'ENTRAR NO SANTUARIO SUBMERSO', icon: '' };
+      if (t === '4') return { label: 'ENTRAR NA TORRE DA MIRAGEM', icon: '' };
+      if (t === '5') return { label: 'ENTRAR NO TEMPLO DO CAOS', icon: '' };
       if (t === 'X') {
         const chestKey = `${mapId}_${facingX}_${facingY}`;
         const isOpened = player.openedChests?.includes(chestKey);
-        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+        return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
+      }
+      const isChaosLanding =
+        player.x >= 18 &&
+        player.x <= 19 &&
+        player.y >= 13 &&
+        player.y <= 15 &&
+        facingX > player.x;
+      const isContinentePier =
+        player.x >= 31 &&
+        player.x <= 34 &&
+        player.y >= 13 &&
+        player.y <= 16 &&
+        t === '~';
+      const isVulcaoPier =
+        player.x >= 143 &&
+        player.x <= 148 &&
+        player.y >= 106 &&
+        player.y <= 111 &&
+        t === '~';
+      if (isChaosLanding || isContinentePier || isVulcaoPier) {
+        return { label: 'EMBARCAR NO NAVIO ANCESTRAL', icon: '' };
       }
       return null;
     }
 
     if (mapId === 'TOWN_PRAVOCA' && facingX === 8 && facingY === 7) {
-      return { label: 'FALAR COM CAPITAO DRAKE - NAVIO', icon: '⚓' };
+      return { label: 'FALAR COM CAPITAO DRAKE - NAVIO', icon: '' };
     }
 
     if (t === 'X') {
       const chestKey = `${mapId}_${facingX}_${facingY}`;
       const isOpened = player.openedChests?.includes(chestKey);
-      return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '📦' };
+      return { label: isOpened ? 'VERIFICAR BAU VAZIO' : 'ABRIR BAU DE TESOURO', icon: '' };
     }
 
     return null;
@@ -660,8 +783,22 @@ export const Exploration: React.FC<ExplorationProps> = ({
     trailRef.current[0].dir = newDir;
     setFacingDirState(newDir);
 
+    // Locked Ponte Real de Cornelia: block 100 percent and trigger modal notice once per attempt
+    if (isRoyalBridgeLockedTile(targetX, targetY)) {
+      tapPathRef.current = [];
+      pendingTapInteractRef.current = null;
+      const now = performance.now();
+      if (now - bridgeBlockCooldownRef.current > 650) {
+        bridgeBlockCooldownRef.current = now;
+        onBlockedBridgeRef.current?.();
+      }
+      return;
+    }
+
     // Check collision
     if (!isTileWalkable(targetX, targetY)) {
+      tapPathRef.current = [];
+      pendingTapInteractRef.current = null;
       return;
     }
 
@@ -683,6 +820,152 @@ export const Exploration: React.FC<ExplorationProps> = ({
     return null;
   };
 
+  // Tap-to-walk BFS pathfinding on mobile canvas
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isMobileRef.current || isTilted) return;
+    if (isMenuOpenRef.current || isCutsceneActiveRef.current || !canMoveRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const { w, h } = canvasSizeRef.current;
+    const localX = ((e.clientX - rect.left) / rect.width) * w;
+    const localY = ((e.clientY - rect.top) / rect.height) * h;
+    const { cameraX, cameraY, zoom } = cameraSnapshotRef.current;
+    const targetTileX = Math.floor(cameraX + localX / (TILE_SIZE * zoom));
+    const targetTileY = Math.floor(cameraY + localY / (TILE_SIZE * zoom));
+
+    const currentMap = MAPS[mapId];
+    if (!currentMap || targetTileY < 0 || targetTileY >= currentMap.length || targetTileX < 0 || targetTileX >= currentMap[0].length) return;
+
+    const startX = trailRef.current[0].x;
+    const startY = trailRef.current[0].y;
+
+    // Tapped on self -> interact with current tile / facing target
+    if (targetTileX === startX && targetTileY === startY) {
+      tapPathRef.current = [];
+      pendingTapInteractRef.current = null;
+      triggerInteract();
+      return;
+    }
+
+    const manhattan = Math.abs(targetTileX - startX) + Math.abs(targetTileY - startY);
+    const hasNpcAtTarget = npcsRef.current.some(n => (n.isMoving ? (n.targetX === targetTileX && n.targetY === targetTileY) : (n.x === targetTileX && n.y === targetTileY)));
+    const hasEnemyAtTarget = !mapId.startsWith('TOWN_') && !mapId.startsWith('INTERIOR_') && enemies.some(en => en.x === targetTileX && en.y === targetTileY);
+    const targetTile = currentMap[targetTileY][targetTileX];
+    const isInteractTile = hasNpcAtTarget || hasEnemyAtTarget || ['X', '<', '>', 'C', '0', '1', '2', '3', '4', '5', '6', 'T', 'E', 'I', 'B', 'H'].includes(targetTile);
+
+    // Adjacent direct tap on interactable or locked bridge
+    if (manhattan === 1) {
+      const ddx = targetTileX - startX;
+      const ddy = targetTileY - startY;
+      const dir = getDirFromDelta(ddx, ddy, leaderDirRef.current);
+      if (isRoyalBridgeLockedTile(targetTileX, targetTileY)) {
+        tryStartStep(ddx, ddy);
+        return;
+      }
+      if (hasNpcAtTarget || hasEnemyAtTarget || !isTileWalkable(targetTileX, targetTileY, startX, startY)) {
+        tapPathRef.current = [];
+        pendingTapInteractRef.current = null;
+        triggerInteract(dir);
+        return;
+      }
+    }
+
+    // BFS shortest path (up to 45 steps)
+    const canWalkTarget = isTileWalkable(targetTileX, targetTileY);
+    const queue: Array<{ x: number; y: number }> = [{ x: startX, y: startY }];
+    const parent = new Map<string, { px: number; py: number; dx: number; dy: number }>();
+    const visited = new Set<string>([`${startX},${startY}`]);
+    let foundGoal: { x: number; y: number } | null = null;
+    const dirs = [
+      { dx: 0, dy: 1 },
+      { dx: 0, dy: -1 },
+      { dx: -1, dy: 0 },
+      { dx: 1, dy: 0 }
+    ];
+
+    while (queue.length > 0 && visited.size < 1400) {
+      const cur = queue.shift()!;
+      if (canWalkTarget && cur.x === targetTileX && cur.y === targetTileY) {
+        foundGoal = cur;
+        break;
+      }
+      if (!canWalkTarget && isInteractTile && Math.abs(cur.x - targetTileX) + Math.abs(cur.y - targetTileY) === 1) {
+        foundGoal = cur;
+        break;
+      }
+      for (const d of dirs) {
+        const nx = cur.x + d.dx;
+        const ny = cur.y + d.dy;
+        const key = `${nx},${ny}`;
+        if (visited.has(key)) continue;
+        if (!isTileWalkable(nx, ny, cur.x, cur.y)) continue;
+        visited.add(key);
+        parent.set(key, { px: cur.x, py: cur.y, dx: d.dx, dy: d.dy });
+        queue.push({ x: nx, y: ny });
+      }
+    }
+
+    if (!foundGoal) return;
+
+    const steps: Array<{ dx: number; dy: number }> = [];
+    let trace = foundGoal;
+    while (trace.x !== startX || trace.y !== startY) {
+      const p = parent.get(`${trace.x},${trace.y}`);
+      if (!p) break;
+      steps.push({ dx: p.dx, dy: p.dy });
+      trace = { x: p.px, y: p.py };
+    }
+    steps.reverse();
+    if (steps.length > 45) steps.length = 45;
+
+    tapPathRef.current = steps;
+    tapMarkerRef.current = { x: targetTileX, y: targetTileY, endTime: performance.now() + 900 };
+    if (!canWalkTarget && isInteractTile) {
+      pendingTapInteractRef.current = getDirFromDelta(targetTileX - foundGoal.x, targetTileY - foundGoal.y, leaderDirRef.current);
+    } else {
+      pendingTapInteractRef.current = null;
+    }
+  };
+
+  // ResizeObserver for crisp dynamic mobile viewport canvas (PC preserves 1280x720)
+  useEffect(() => {
+    if (!isMobile) {
+      canvasSizeRef.current = { w: 1280, h: 720 };
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.width = 1280;
+        canvas.height = 720;
+      }
+      return;
+    }
+
+    const updateSize = () => {
+      const el = containerRef.current;
+      const canvas = canvasRef.current;
+      if (!el || !canvas) return;
+      const w = Math.max(320, Math.round(el.clientWidth || window.innerWidth));
+      const h = Math.max(240, Math.round(el.clientHeight || window.innerHeight));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasSizeRef.current = { w, h };
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+    };
+
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    if (containerRef.current) ro.observe(containerRef.current);
+    window.addEventListener('resize', updateSize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [isMobile]);
+
   // Main Render and Animation Loop
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -696,18 +979,268 @@ export const Exploration: React.FC<ExplorationProps> = ({
     const mapW = currentMap[0].length;
     const mapH = currentMap.length;
 
-    // ZOOM level: 1.3x default, auto-fit interior maps so they fill full canvas screen
-    let ZOOM = 1.3;
-    if (isInterior) {
-      const fitZoomX = 1280 / (mapW * TILE_SIZE);
-      const fitZoomY = 720 / (mapH * TILE_SIZE);
-      ZOOM = Math.max(fitZoomX, fitZoomY);
-    }
-    const effectiveTile = TILE_SIZE * ZOOM;
-    const viewW = 1280 / effectiveTile;
-    const viewH = 720 / effectiveTile;
-
     const render = (timestamp: number) => {
+      const { w: logicalW, h: logicalH } = canvasSizeRef.current;
+      const dpr = isMobileRef.current ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+
+      let ZOOM = 1.3;
+      if (isMobileRef.current) {
+        if (isInterior) {
+          const fitZoomX = logicalW / (mapW * TILE_SIZE);
+          const fitZoomY = logicalH / (mapH * TILE_SIZE);
+          ZOOM = Math.max(0.95, Math.min(2.1, Math.max(fitZoomX, fitZoomY)));
+        } else {
+          ZOOM = Math.max(1.05, Math.min(1.55, Math.min(logicalW, logicalH) / (10.5 * TILE_SIZE)));
+        }
+      } else if (isInterior) {
+        const fitZoomX = 1280 / (mapW * TILE_SIZE);
+        const fitZoomY = 720 / (mapH * TILE_SIZE);
+        ZOOM = Math.max(fitZoomX, fitZoomY);
+      }
+
+      const effectiveTile = TILE_SIZE * ZOOM;
+      const viewW = logicalW / effectiveTile;
+      const viewH = logicalH / effectiveTile;
+
+      // 0. CHOREOGRAPHED CUTSCENE DIRECTOR STEP EXECUTION
+      let scriptedLeaderMoving = false;
+      let scriptedLeaderWalkPhase = 0;
+      const ac = activeCutsceneRef.current;
+      const sIdx = cutsceneStepIndexRef.current;
+      if (ac && ac.steps && sIdx < ac.steps.length) {
+        const step = ac.steps[sIdx];
+        if (step.type !== 'DIALOGUE') {
+          let rt = stepRuntimeRef.current;
+          if (!rt || rt.cutsceneId !== ac.id || rt.stepIndex !== sIdx) {
+            const curCamX = cameraOverrideRef.current?.active
+              ? cameraOverrideRef.current.x
+              : visualPositionsRef.current[0].x + 0.5;
+            const curCamY = cameraOverrideRef.current?.active
+              ? cameraOverrideRef.current.y
+              : visualPositionsRef.current[0].y + 0.5;
+
+            let actorFromX = visualPositionsRef.current[0].x;
+            let actorFromY = visualPositionsRef.current[0].y;
+            if (step.type === 'MOVE_ACTOR' && step.actorId !== 'player') {
+              const targetNpc = npcsRef.current.find(n => n.id === step.actorId);
+              if (targetNpc) {
+                actorFromX = targetNpc.visualX;
+                actorFromY = targetNpc.visualY;
+              }
+            }
+
+            rt = {
+              cutsceneId: ac.id,
+              stepIndex: sIdx,
+              startTime: timestamp,
+              panFromX: curCamX,
+              panFromY: curCamY,
+              actorMoveFromX: actorFromX,
+              actorMoveFromY: actorFromY,
+              stepCompleted: false,
+            };
+            stepRuntimeRef.current = rt;
+
+            // Instant step initializers
+            if (step.type === 'SFX') {
+              if (step.sfx === 'levelup' || step.sfx === 'fanfare') soundFX.playLevelUp();
+              else if (step.sfx === 'door') soundFX.playDoor();
+              else if (step.sfx === 'hit') soundFX.playAttack();
+              else if (step.sfx === 'heal') soundFX.playMenuHeal();
+              else if (step.sfx === 'battle') soundFX.playBattleStart();
+              else if (step.sfx === 'magic') soundFX.playMagic();
+              else if (step.sfx === 'alert' || step.sfx === 'step') soundFX.playCursor();
+              else soundFX.playSelect();
+              rt.stepCompleted = true;
+              onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+            } else if (step.type === 'FACE_ACTOR') {
+              const faceDir = (Number.isFinite(step.dir) ? step.dir : 0) as FacingDir;
+              if (step.actorId === 'player') {
+                leaderDirRef.current = faceDir;
+                trailRef.current[0].dir = faceDir;
+                visualPositionsRef.current[0].dir = faceDir;
+                setFacingDirState(faceDir);
+                onCutsceneActorPositionRef.current?.(trailRef.current[0].x, trailRef.current[0].y, faceDir);
+              } else {
+                const npc = npcsRef.current.find(n => n.id === step.actorId);
+                if (npc) npc.facingDir = faceDir;
+              }
+              rt.stepCompleted = true;
+              onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+            } else if (step.type === 'CAMERA_SHAKE') {
+              cameraShakeRef.current = { endTime: timestamp + Math.max(100, Number(step.durationMs) || 300), intensity: Number(step.intensity) || 3 };
+              rt.stepCompleted = true;
+              onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+            } else if (step.type === 'EMOTE') {
+              soundFX.playCursor();
+              activeEmotesRef.current = [
+                ...activeEmotesRef.current.filter(e => e.actorId !== step.actorId && e.endTime > timestamp),
+                { actorId: step.actorId, emote: step.emote, endTime: timestamp + Math.max(900, Number(step.durationMs) || 600) }
+              ];
+            }
+          }
+
+          if (!rt.stepCompleted) {
+            const elapsed = timestamp - rt.startTime;
+            if (step.type === 'WAIT') {
+              const waitDur = Math.max(1, Number(step.durationMs) || 250);
+              if (elapsed >= waitDur) {
+                rt.stepCompleted = true;
+                onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+              }
+            } else if (step.type === 'EMOTE') {
+              const emoteDur = Math.max(1, Math.min(Number(step.durationMs) || 600, 650));
+              if (elapsed >= emoteDur) {
+                rt.stepCompleted = true;
+                onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+              }
+            } else if (step.type === 'CAMERA_PAN') {
+              const dur = Math.max(1, Number(step.durationMs) || 700);
+              const t = Math.min(1, elapsed / dur);
+              const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+              const rawTargetX = (step as any).targetX ?? (step as any).x;
+              const rawTargetY = (step as any).targetY ?? (step as any).y;
+              const goalX = Number.isFinite(rawTargetX) ? Number(rawTargetX) + 0.5 : rt.panFromX;
+              const goalY = Number.isFinite(rawTargetY) ? Number(rawTargetY) + 0.5 : rt.panFromY;
+              cameraOverrideRef.current = {
+                active: true,
+                x: rt.panFromX + (goalX - rt.panFromX) * ease,
+                y: rt.panFromY + (goalY - rt.panFromY) * ease
+              };
+              if (t >= 1) {
+                rt.stepCompleted = true;
+                onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+              }
+            } else if (step.type === 'CAMERA_RESET') {
+              const dur = Math.max(1, Number(step.durationMs) || 650);
+              const t = Math.min(1, elapsed / dur);
+              const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+              const targetX = visualPositionsRef.current[0].x + 0.5;
+              const targetY = visualPositionsRef.current[0].y + 0.5;
+              cameraOverrideRef.current = {
+                active: true,
+                x: rt.panFromX + (targetX - rt.panFromX) * ease,
+                y: rt.panFromY + (targetY - rt.panFromY) * ease
+              };
+              if (t >= 1) {
+                cameraOverrideRef.current = null;
+                rt.stepCompleted = true;
+                onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+              }
+            } else if (step.type === 'MOVE_ACTOR') {
+              const rawStep: any = step;
+              const rawPath: Array<{ x: number; y: number }> =
+                Array.isArray(rawStep.path) && rawStep.path.length > 0
+                  ? rawStep.path.filter((p: any) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+                  : (Number.isFinite(rawStep.toX) && Number.isFinite(rawStep.toY))
+                    ? [{ x: Number(rawStep.toX), y: Number(rawStep.toY) }]
+                    : [];
+
+              const waypoints: Array<{ x: number; y: number }> = [{ x: rt.actorMoveFromX, y: rt.actorMoveFromY }];
+              for (const pt of rawPath) {
+                const prev = waypoints[waypoints.length - 1];
+                if (Math.hypot(pt.x - prev.x, pt.y - prev.y) > 0.05) {
+                  waypoints.push({ x: pt.x, y: pt.y });
+                }
+              }
+
+              const numSegments = waypoints.length - 1;
+              const stepMs = Math.max(80, Number(rawStep.stepMs) || 200);
+              const dur = numSegments <= 0 ? 1 : Math.max(1, Number(rawStep.durationMs) || numSegments * stepMs);
+              const t = numSegments <= 0 ? 1 : Math.min(1, elapsed / dur);
+
+              let curX = rt.actorMoveFromX;
+              let curY = rt.actorMoveFromY;
+              let moveDir = leaderDirRef.current;
+
+              if (numSegments > 0) {
+                const scaled = t * numSegments;
+                const segIdx = Math.min(numSegments - 1, Math.floor(scaled));
+                const segT = Math.min(1, Math.max(0, scaled - segIdx));
+                const p0 = waypoints[segIdx];
+                const p1 = waypoints[segIdx + 1] ?? p0;
+                curX = p0.x + (p1.x - p0.x) * segT;
+                curY = p0.y + (p1.y - p0.y) * segT;
+                moveDir = getDirFromDelta(p1.x - p0.x, p1.y - p0.y, leaderDirRef.current);
+              }
+
+              const finalPt = waypoints[waypoints.length - 1];
+              const finalDir = (Number.isFinite(rawStep.faceAfter)
+                ? rawStep.faceAfter
+                : Number.isFinite(rawStep.dir)
+                  ? rawStep.dir
+                  : moveDir) as FacingDir;
+
+              if (step.actorId === 'player') {
+                isCutsceneStepMovingRef.current = t < 1;
+                scriptedLeaderMoving = t < 1;
+                scriptedLeaderWalkPhase = elapsed / 210;
+                leaderDirRef.current = moveDir;
+                visualPositionsRef.current[0] = { x: curX, y: curY, dir: moveDir };
+
+                // Keep followers smoothly trailing along previous waypoints/direction
+                const totalStepsMoved = t * numSegments;
+                for (let i = 1; i < 4; i++) {
+                  const followerPosFloat = Math.max(0, totalStepsMoved - i);
+                  if (numSegments > 0 && followerPosFloat > 0) {
+                    const fSegIdx = Math.min(numSegments - 1, Math.floor(followerPosFloat));
+                    const fSegT = Math.min(1, Math.max(0, followerPosFloat - fSegIdx));
+                    const fp0 = waypoints[fSegIdx];
+                    const fp1 = waypoints[fSegIdx + 1] ?? fp0;
+                    visualPositionsRef.current[i] = {
+                      x: fp0.x + (fp1.x - fp0.x) * fSegT,
+                      y: fp0.y + (fp1.y - fp0.y) * fSegT,
+                      dir: getDirFromDelta(fp1.x - fp0.x, fp1.y - fp0.y, moveDir)
+                    };
+                  } else {
+                    const startNode = trailRef.current[i] || trailRef.current[0];
+                    visualPositionsRef.current[i] = { ...startNode };
+                  }
+                }
+
+                if (t >= 1) {
+                  isCutsceneStepMovingRef.current = false;
+                  leaderDirRef.current = finalDir;
+                  setFacingDirState(finalDir);
+                  for (let i = 0; i < 4; i++) {
+                    const backIdx = Math.max(0, waypoints.length - 1 - i);
+                    const wp = waypoints[backIdx] || finalPt;
+                    trailRef.current[i] = { x: wp.x, y: wp.y, dir: finalDir };
+                    visualPositionsRef.current[i] = { x: wp.x, y: wp.y, dir: finalDir };
+                  }
+                  onCutsceneActorPositionRef.current?.(finalPt.x, finalPt.y, finalDir);
+                  rt.stepCompleted = true;
+                  onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+                }
+              } else {
+                const npc = npcsRef.current.find(n => n.id === step.actorId);
+                if (!npc) {
+                  rt.stepCompleted = true;
+                  onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+                } else {
+                  npc.isMoving = t < 1;
+                  npc.moveStartTime = rt.startTime;
+                  npc.moveDuration = dur;
+                  npc.facingDir = getDirFromDelta(curX - npc.visualX, curY - npc.visualY, npc.facingDir);
+                  npc.visualX = curX;
+                  npc.visualY = curY;
+                  if (t >= 1) {
+                    npc.isMoving = false;
+                    npc.x = finalPt.x;
+                    npc.y = finalPt.y;
+                    npc.visualX = finalPt.x;
+                    npc.visualY = finalPt.y;
+                    npc.facingDir = finalDir;
+                    rt.stepCompleted = true;
+                    onCutsceneStepAdvanceRef.current?.(sIdx + 1);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
       // 1. STEP STATE MACHINE UPDATE
       if (isMovingRef.current) {
         const elapsed = timestamp - stepStartTimeRef.current;
@@ -765,19 +1298,37 @@ export const Exploration: React.FC<ExplorationProps> = ({
           onMove(dx, dy);
 
           // If a direction is STILL held AND not locked by menu/cutscene, seamlessly chain the next step
-          if (!isMenuOpenRef.current && !isCutsceneActiveRef.current) {
+          if (!isMenuOpenRef.current && !isCutsceneActiveRef.current && canMoveRef.current) {
             const nextDir = getActiveDirection();
             if (nextDir) {
+              tapPathRef.current = [];
+              pendingTapInteractRef.current = null;
               tryStartStep(nextDir.dx, nextDir.dy);
+            } else if (tapPathRef.current.length > 0) {
+              const stepDir = tapPathRef.current.shift()!;
+              tryStartStep(stepDir.dx, stepDir.dy);
+            } else if (pendingTapInteractRef.current !== null) {
+              const pDir = pendingTapInteractRef.current;
+              pendingTapInteractRef.current = null;
+              triggerInteract(pDir);
             }
           }
         }
       } else {
-        // When stationary, check if direction key is held only when not locked
-        if (!isMenuOpenRef.current && !isCutsceneActiveRef.current) {
+        // When stationary, check if direction key or tap-to-walk queue is active
+        if (!isMenuOpenRef.current && !isCutsceneActiveRef.current && canMoveRef.current) {
           const nextDir = getActiveDirection();
           if (nextDir) {
+            tapPathRef.current = [];
+            pendingTapInteractRef.current = null;
             tryStartStep(nextDir.dx, nextDir.dy);
+          } else if (tapPathRef.current.length > 0) {
+            const stepDir = tapPathRef.current.shift()!;
+            tryStartStep(stepDir.dx, stepDir.dy);
+          } else if (pendingTapInteractRef.current !== null) {
+            const pDir = pendingTapInteractRef.current;
+            pendingTapInteractRef.current = null;
+            triggerInteract(pDir);
           }
         }
       }
@@ -881,25 +1432,57 @@ export const Exploration: React.FC<ExplorationProps> = ({
         });
       }
 
-      // 2. CAMERA CALCULATION (Centered on Leader or centered on small interior map)
+      // 2. CAMERA CALCULATION (Choreographed pan override, or centered on Leader / small interior)
       const leaderVisual = visualPositionsRef.current[0];
+      const rawFocusX = cameraOverrideRef.current?.active ? cameraOverrideRef.current.x : (leaderVisual.x + 0.5);
+      const rawFocusY = cameraOverrideRef.current?.active ? cameraOverrideRef.current.y : (leaderVisual.y + 0.5);
+      const safeFallbackX = Number.isFinite(trailRef.current[0]?.x) ? trailRef.current[0].x + 0.5 : 0.5;
+      const safeFallbackY = Number.isFinite(trailRef.current[0]?.y) ? trailRef.current[0].y + 0.5 : 0.5;
+      const focusX = Number.isFinite(rawFocusX) ? rawFocusX : safeFallbackX;
+      const focusY = Number.isFinite(rawFocusY) ? rawFocusY : safeFallbackY;
       let cameraX: number;
       let cameraY: number;
 
       if (mapW <= viewW) {
         cameraX = (mapW - viewW) / 2;
       } else {
-        cameraX = Math.max(0, Math.min(mapW - viewW, leaderVisual.x - viewW / 2 + 0.5));
+        cameraX = Math.max(0, Math.min(mapW - viewW, focusX - viewW / 2));
       }
 
       if (mapH <= viewH) {
         cameraY = (mapH - viewH) / 2;
       } else {
-        cameraY = Math.max(0, Math.min(mapH - viewH, leaderVisual.y - viewH / 2 + 0.5));
+        cameraY = Math.max(0, Math.min(mapH - viewH, focusY - viewH / 2));
+      }
+
+      if (cameraShakeRef.current && timestamp < cameraShakeRef.current.endTime) {
+        const shakePx = cameraShakeRef.current.intensity;
+        cameraX += (Math.sin(timestamp * 0.085) * shakePx) / TILE_SIZE;
+        cameraY += (Math.cos(timestamp * 0.115) * shakePx) / TILE_SIZE;
+      }
+
+      cameraSnapshotRef.current = { cameraX, cameraY, zoom: ZOOM };
+
+      if (onDialogPositionHintRef.current && (activeCutsceneRef.current || activeTownNpcPositionRef.current)) {
+        const safeViewH = Math.max(1, viewH);
+        const leaderRelY = ((visualPositionsRef.current[0]?.y ?? 0) + 0.5 - cameraY) / safeViewH;
+        const focusRelY = (focusY - cameraY) / safeViewH;
+        const npcPos = activeTownNpcPositionRef.current;
+        const npcRelY = npcPos ? ((npcPos.y + 0.5 - cameraY) / safeViewH) : focusRelY;
+        const maxSubjectRelY = Math.max(leaderRelY, focusRelY, npcRelY);
+        const nextHint: 'top' | 'bottom' = maxSubjectRelY > 0.58 ? 'top' : 'bottom';
+        if (lastDialogPosHintRef.current !== nextHint) {
+          lastDialogPosHintRef.current = nextHint;
+          onDialogPositionHintRef.current(nextHint);
+        }
+      } else if (lastDialogPosHintRef.current !== null) {
+        lastDialogPosHintRef.current = null;
       }
 
       // 3. DRAW CANVAS
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, logicalW, logicalH);
 
       ctx.save();
       ctx.scale(ZOOM, ZOOM);
@@ -1243,7 +1826,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
             }
           } else {
             const isTownMap = mapId.startsWith('TOWN_');
-            const isCorneliaFountain = mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 3 && mapY <= 4;
+            const isCorneliaFountain = mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 10 && mapY <= 11;
 
             if (tile === '~') {
               if (isCorneliaFountain) {
@@ -1254,7 +1837,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
                   custom2x2FountainQuad = {
                     frame,
                     sx: (mapX - 16) * TILE_SIZE,
-                    sy: (mapY - 3) * TILE_SIZE,
+                    sy: (mapY - 10) * TILE_SIZE,
                   };
                 } else {
                   const fountainFrames = textures.fountainFrames || [textures.fountain];
@@ -1345,7 +1928,23 @@ export const Exploration: React.FC<ExplorationProps> = ({
                   const isRoofCenter = mapX === bldg.doorstepX && isTop;
 
                   if (bTile === 'H') {
-                    if (isTop) {
+                    if (bldg.type === 'CASTLE') {
+                      if (isTop) {
+                        if (isLeft) texture = textures.castleRoofL;
+                        else if (isRight) texture = textures.castleRoofR;
+                        else if (isRoofCenter) texture = textures.castleCrest;
+                        else texture = textures.castleRoofM;
+                      } else if (isMiddle) {
+                        if (isLeft) texture = textures.castleWallL;
+                        else if (isRight) texture = textures.castleWallR;
+                        else texture = textures.castleWallM;
+                      } else {
+                        if (isDoor) texture = textures.castleDoor;
+                        else if (isLeft) texture = textures.castleWallL;
+                        else if (isRight) texture = textures.castleWallR;
+                        else texture = textures.castleWallM;
+                      }
+                    } else if (isTop) {
                       if (isLeft) texture = textures.houseRoofL;
                       else if (isRight) texture = textures.houseRoofR;
                       else if (isRoofCenter) texture = textures.houseDormer;
@@ -1563,12 +2162,24 @@ export const Exploration: React.FC<ExplorationProps> = ({
           }
 
           // Animated town fountain sparkles (only on Cornelia 2x2 plaza fountain)
-          if (tile === '~' && mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 3 && mapY <= 4) {
+          if (tile === '~' && mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 10 && mapY <= 11) {
             const sparkle = Math.sin(timestamp * 0.008 + mapX + mapY) > 0.3;
             if (sparkle) {
               ctx.fillStyle = '#ffffff';
               ctx.fillRect(drawX + TILE_SIZE * 0.5 - 1 + Math.sin(timestamp * 0.01) * 4, drawY + TILE_SIZE * 0.5 - 2, 2, 2);
             }
+          }
+
+          // Visual indicator that Ponte Real de Cornelia (x:84..88, y:77..78) is raised/locked until King lowers it
+          if (mapId === 'OVERWORLD' && tile === 'B' && !player.storyFlags?.['cornelia_bridge_unlocked'] && mapX >= 84 && mapX <= 88 && (mapY === 77 || mapY === 78)) {
+            ctx.drawImage(currentWaterFrame, drawX, drawY);
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(drawX + 4, drawY + 14, TILE_SIZE - 8, 6);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(drawX + 6, drawY + 15, TILE_SIZE - 12, 3);
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillRect(drawX + 4, drawY + 10, 4, 14);
+            ctx.fillRect(drawX + TILE_SIZE - 8, drawY + 10, 4, 14);
           }
 
           // Town Building Signboard (Only rendered ONCE per building, directly above the entrance doorway)
@@ -1577,14 +2188,17 @@ export const Exploration: React.FC<ExplorationProps> = ({
               texture === textures.shopDoor ||
               texture === textures.forgeDoor ||
               texture === textures.innDoor ||
-              texture === textures.houseDoor;
+              texture === textures.houseDoor ||
+              texture === textures.castleDoor;
 
             if (isDoor) {
               const signText =
+                texture === textures.castleDoor ? 'CASTELO' :
                 texture === textures.shopDoor ? 'LOJA' :
                 texture === textures.forgeDoor ? 'FORJA' :
                 texture === textures.innDoor ? 'POUSADA' : 'CASA';
               const signColor =
+                texture === textures.castleDoor ? '#facc15' :
                 texture === textures.shopDoor ? '#38bdf8' :
                 texture === textures.forgeDoor ? '#f97316' :
                 texture === textures.innDoor ? '#4ade80' : '#fbbf24';
@@ -1613,7 +2227,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
 
           // Town canal stone embankments vs animated shoreline foam for other maps
           if (mapId !== 'OVERWORLD' && tile === '~' && mapY >= 0 && mapY < currentMap.length && mapX >= 0 && mapX < currentMap[0].length) {
-            const isCorneliaFountain = mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 3 && mapY <= 4;
+            const isCorneliaFountain = mapId === 'TOWN_CORNELIA' && mapX >= 16 && mapX <= 17 && mapY >= 10 && mapY <= 11;
             if (mapId.startsWith('TOWN_') && !isCorneliaFountain) {
               const topLand = mapY > 0 && currentMap[mapY - 1]?.[mapX] !== '~' && currentMap[mapY - 1]?.[mapX] !== 'B';
               const bottomLand = mapY < currentMap.length - 1 && currentMap[mapY + 1]?.[mapX] !== '~' && currentMap[mapY + 1]?.[mapX] !== 'B';
@@ -1749,8 +2363,28 @@ export const Exploration: React.FC<ExplorationProps> = ({
 
       const entitiesToRender: RenderEntity[] = [];
 
+      // Tap-to-walk target indicator on canvas
+      if (tapMarkerRef.current && timestamp < tapMarkerRef.current.endTime) {
+        const m = tapMarkerRef.current;
+        const mX = (m.x - cameraX) * TILE_SIZE;
+        const mY = (m.y - cameraY) * TILE_SIZE;
+        const pulse = 0.55 + Math.sin(timestamp * 0.015) * 0.35;
+        ctx.save();
+        ctx.strokeStyle = `rgba(34, 211, 238, ${pulse})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mX + 3, mY + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        ctx.restore();
+      } else if (tapMarkerRef.current && timestamp >= tapMarkerRef.current.endTime) {
+        tapMarkerRef.current = null;
+      }
+
       // Add party characters
-      const heroWalkPhase = isMovingRef.current ? ((timestamp - stepStartTimeRef.current) / STEP_DURATION) : 0;
+      const effectiveMoving = isMovingRef.current || scriptedLeaderMoving;
+      const heroWalkPhase = isMovingRef.current
+        ? ((timestamp - stepStartTimeRef.current) / STEP_DURATION)
+        : scriptedLeaderMoving
+        ? scriptedLeaderWalkPhase
+        : 0;
       partyHeroes.forEach((hero, index) => {
         const pos = visualPositionsRef.current[index];
         const screenX = (pos.x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
@@ -1763,7 +2397,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
           screenY,
           facingDir: pos.dir,
           walkPhase: heroWalkPhase,
-          isMoving: isMovingRef.current,
+          isMoving: effectiveMoving,
         });
       });
 
@@ -1870,6 +2504,71 @@ export const Exploration: React.FC<ExplorationProps> = ({
           }
         } else if (entity.type === 'enemy') {
           drawMapEnemy(ctx, entity.enemy, entity.screenX, entity.screenY, timestamp);
+        }
+      });
+
+      // Draw Active Choreographed Cutscene Emotes above actors
+      activeEmotesRef.current = activeEmotesRef.current.filter(em => em.endTime > timestamp);
+      activeEmotesRef.current.forEach(em => {
+        let ax: number | null = null;
+        let ay: number | null = null;
+        if (em.actorId === 'player') {
+          ax = (visualPositionsRef.current[0].x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+          ay = (visualPositionsRef.current[0].y - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+        } else {
+          const npc = npcsRef.current.find(n => n.id === em.actorId);
+          if (npc) {
+            ax = (npc.visualX - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+            ay = (npc.visualY - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+          }
+        }
+        if (ax !== null && ay !== null) {
+          const bob = Math.sin(timestamp * 0.015) * 2;
+          const bx = ax;
+          const by = ay - 36 + bob;
+          ctx.save();
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(bx - 12, by - 10, 24, 18, 5);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(bx - 3, by + 8);
+          ctx.lineTo(bx, by + 13);
+          ctx.lineTo(bx + 3, by + 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (em.emote === 'heart') {
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.arc(bx - 2.5, by - 2, 2.5, 0, Math.PI * 2);
+            ctx.arc(bx + 2.5, by - 2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(bx - 5, by - 1);
+            ctx.lineTo(bx, by + 4);
+            ctx.lineTo(bx + 5, by - 1);
+            ctx.fill();
+          } else if (em.emote === 'sweat') {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.moveTo(bx, by - 6);
+            ctx.lineTo(bx + 4, by + 1);
+            ctx.arc(bx, by + 1, 4, 0, Math.PI, false);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillStyle = em.emote === '!' ? '#dc2626' : '#0f172a';
+            ctx.font = 'bold 12px monospace';
+            ctx.fillText(em.emote, bx, by - 0.5);
+          }
+          ctx.restore();
         }
       });
 
@@ -2007,11 +2706,65 @@ export const Exploration: React.FC<ExplorationProps> = ({
     return () => cancelAnimationFrame(animationFrameId);
   }, [partyHeroes, enemies, artifacts, mapId, onMove]);
 
+  const zoneLabel = useMemo(() => {
+    if (mapId === 'FOREST_PROLOGUE') return 'FLORESTA DO PRELUDIO';
+    if (mapId === 'OVERWORLD') return 'MAPA DE ELDORIA';
+    if (mapId.startsWith('TOWN_CORNELIA')) return 'REINO DE CORNELIA';
+    if (mapId.startsWith('TOWN_PRAVOCA')) return 'PORTO DE PRAVOCA';
+    if (mapId.startsWith('TOWN_GAIA')) return 'ALDEIA DE GAIA';
+    if (mapId === 'INTERIOR_CORNELIA_CASTLE') return 'CASTELO DE CORNELIA';
+    if (mapId.startsWith('INTERIOR_')) return 'ESTABELECIMENTO';
+    if (mapId.startsWith('DUNGEON_PRELUDIO')) return 'CAVERNA DO PRELUDIO';
+    if (mapId.startsWith('DUNGEON_DESAFIO')) return 'CIDADELA DESAFIOS';
+    if (mapId.startsWith('DUNGEON_TERRA')) return 'SANTUARIO TERRA';
+    if (mapId.startsWith('DUNGEON_FOGO')) return 'MONTE GULG';
+    if (mapId.startsWith('DUNGEON_AGUA')) return 'SANTUARIO AGUA';
+    if (mapId.startsWith('DUNGEON_AR')) return 'TORRE MIRAGEM';
+    if (mapId.startsWith('DUNGEON_FINAL')) return 'TEMPLO DO CAOS';
+    return 'ELDORIA';
+  }, [mapId]);
+
+  const setVirtualDpadDir = (dir: FacingDir | null) => {
+    heldKeysRef.current.delete('arrowup');
+    heldKeysRef.current.delete('arrowdown');
+    heldKeysRef.current.delete('arrowleft');
+    heldKeysRef.current.delete('arrowright');
+    setActiveDpadDir(dir);
+    if (dir === null) return;
+    tapPathRef.current = [];
+    pendingTapInteractRef.current = null;
+    if (dir === 1) heldKeysRef.current.add('arrowup');
+    else if (dir === 0) heldKeysRef.current.add('arrowdown');
+    else if (dir === 2) heldKeysRef.current.add('arrowleft');
+    else if (dir === 3) heldKeysRef.current.add('arrowright');
+  };
+
+  const handleDpadPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (isMenuOpenRef.current || isCutsceneActiveRef.current || !canMoveRef.current) {
+      setVirtualDpadDir(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const dx = e.clientX - (rect.left + rect.width / 2);
+    const dy = e.clientY - (rect.top + rect.height / 2);
+    if (Math.hypot(dx, dy) < 12) {
+      setVirtualDpadDir(null);
+      return;
+    }
+    if (Math.abs(dx) > Math.abs(dy)) {
+      setVirtualDpadDir(dx > 0 ? 3 : 2);
+    } else {
+      setVirtualDpadDir(dy > 0 ? 0 : 1);
+    }
+  };
+
   return (
-    <div 
-      className="absolute inset-0 bg-[#020617] overflow-hidden select-none"
+    <div
+      ref={containerRef}
+      className="absolute inset-0 bg-[#020617] overflow-hidden select-none touch-none-select"
       style={{
-        perspective: '950px',
+        perspective: isTilted ? '950px' : 'none',
         perspectiveOrigin: '50% 65%',
       }}
     >
@@ -2020,51 +2773,130 @@ export const Exploration: React.FC<ExplorationProps> = ({
         className="w-full h-full origin-[50%_65%] transition-transform duration-500 ease-out"
         style={{
           transform: isTilted ? 'rotateX(22deg) scale(1.18)' : 'none',
-          transformStyle: 'preserve-3d',
+          transformStyle: isTilted ? 'preserve-3d' : 'flat',
         }}
       >
         <canvas
           ref={canvasRef}
           width={1280}
           height={720}
-          className="block w-full h-full object-cover"
+          onPointerDown={handleCanvasPointerDown}
+          className={`block w-full h-full ${isMobile ? '' : 'object-cover'}`}
         />
       </div>
 
       {/* HUD Elements (Hidden during active cutscenes/dialogues) */}
       {!isCutsceneActive && (
         <>
-          {/* TOP RIGHT: Tilt Toggle & Menu Button */}
-          <div className="absolute top-4 right-4 flex items-center gap-2.5 z-20">
+          {isMobile ? (
+            <>
+              {/* COMPACT MOBILE TOP HUD (<= 52px) */}
+              <div className="absolute top-0 inset-x-0 z-20 flex items-center justify-between px-2.5 py-1.5 safe-pt pointer-events-none">
+                <div className="pointer-events-auto bg-slate-950/85 border border-slate-400/70 rounded-lg px-2.5 py-1.5 shadow-lg max-w-[48vw] flex items-center gap-2">
+                  <span className="text-[11px] font-mono font-black text-cyan-300 uppercase tracking-wider truncate">
+                    {zoneLabel}
+                  </span>
+                </div>
 
-            {/* Perspective Mode 7 Toggle */}
-            <button
-              id="toggle_map_tilt_btn"
-              onClick={() => setIsTilted(prev => !prev)}
-              className={`px-3 py-2 rounded-xl text-xs md:text-sm font-black border flex items-center gap-1.5 shadow-lg transition-all active:scale-95 ${
-                isTilted 
-                  ? 'bg-blue-600 text-white border-blue-300 shadow-blue-500/40' 
-                  : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white'
-              }`}
-              title="Alternar Inclinacao 3D do Mapa"
-            >
-              <span>{isTilted ? '3D' : '2D'}</span>
-            </button>
+                <div className="pointer-events-auto flex items-center gap-1.5">
+                  <button
+                    id="toggle_map_tilt_btn"
+                    onClick={() => setIsTilted(prev => !prev)}
+                    className={`min-h-[40px] min-w-[44px] px-2.5 rounded-lg text-xs font-mono font-black border shadow-lg transition-all active:scale-95 cursor-pointer ${
+                      isTilted
+                        ? 'bg-blue-600 text-white border-blue-300'
+                        : 'bg-slate-900/90 text-slate-200 border-slate-500'
+                    }`}
+                    title="Alternar Inclinacao 3D do Mapa"
+                  >
+                    {isTilted ? '3D' : '2D'}
+                  </button>
 
-            {/* Menu Button */}
-            <button
-              id="hud_open_menu_btn"
-              onClick={onToggleMenu}
-              className="px-4 py-2 bg-gradient-to-b from-blue-700 via-blue-900 to-[#050b33] hover:from-blue-600 hover:to-blue-800 text-white font-black text-sm md:text-base rounded-xl border-2 border-[#d8d8d8] shadow-[inset_0_0_0_1px_#000028,0_4px_12px_rgba(0,0,0,0.8)] flex items-center gap-2 cursor-pointer transition-all active:scale-95 uppercase tracking-wider select-none hover:shadow-[0_0_15px_rgba(56,189,248,0.5)]"
-              title="Abrir Menu do Jogo - Tecla M"
-            >
-              <span className="text-yellow-400 font-bold"></span>
-              <span className="drop-shadow-[1px_1px_0_#000]">MENU - M</span>
-            </button>
-          </div>
+                  <button
+                    id="hud_open_menu_btn"
+                    onClick={onToggleMenu}
+                    className="min-h-[40px] px-3.5 bg-gradient-to-b from-blue-700 via-blue-900 to-[#050b33] text-white font-mono font-black text-xs rounded-lg border-2 border-[#d8d8d8] shadow-lg cursor-pointer active:scale-95 uppercase tracking-wider"
+                  >
+                    MENU
+                  </button>
+                </div>
+              </div>
 
-          {/* OVERLAY MINIMAP - Somente no Mapa Mundi (desativado em cidades e masmorras) */}
-          {mapId === 'OVERWORLD' && (
+              {/* BOTTOM LEFT: VIRTUAL D-PAD WITH TOUCH SLIDING */}
+              <div
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  handleDpadPointer(e);
+                }}
+                onPointerMove={(e) => {
+                  if (e.buttons > 0 || e.pointerType === 'touch') {
+                    handleDpadPointer(e);
+                  }
+                }}
+                onPointerUp={() => setVirtualDpadDir(null)}
+                onPointerCancel={() => setVirtualDpadDir(null)}
+                className="absolute bottom-3 left-3 z-20 w-[148px] h-[148px] grid grid-cols-3 grid-rows-3 gap-1 p-1 rounded-2xl bg-slate-950/55 border border-slate-500/40 backdrop-blur-xs safe-pb touch-none-select"
+              >
+                <div />
+                <div className={`min-h-[44px] rounded-xl border flex items-center justify-center font-black text-base transition-colors ${activeDpadDir === 1 ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-slate-900/85 text-white border-slate-400/60'}`}>▲</div>
+                <div />
+                <div className={`min-h-[44px] rounded-xl border flex items-center justify-center font-black text-base transition-colors ${activeDpadDir === 2 ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-slate-900/85 text-white border-slate-400/60'}`}>◀</div>
+                <div className="rounded-full bg-slate-800/80 border border-slate-600/60 m-2" />
+                <div className={`min-h-[44px] rounded-xl border flex items-center justify-center font-black text-base transition-colors ${activeDpadDir === 3 ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-slate-900/85 text-white border-slate-400/60'}`}>▶</div>
+                <div />
+                <div className={`min-h-[44px] rounded-xl border flex items-center justify-center font-black text-base transition-colors ${activeDpadDir === 0 ? 'bg-cyan-400 text-slate-950 border-white' : 'bg-slate-900/85 text-white border-slate-400/60'}`}>▼</div>
+                <div />
+              </div>
+
+              {/* BOTTOM RIGHT: PRIMARY CONTEXTUAL ACTION BUTTON */}
+              <div className="absolute bottom-4 right-3 z-20 flex flex-col items-end gap-2 safe-pb">
+                {adjacentInteractable && (
+                  <div className="bg-slate-950/90 border border-yellow-400/80 px-2.5 py-1 rounded-lg text-[10px] font-mono font-black text-yellow-300 uppercase max-w-[46vw] truncate shadow-lg">
+                    {adjacentInteractable.label}
+                  </div>
+                )}
+                <button
+                  id="mobile_interact_btn"
+                  onClick={() => triggerInteract()}
+                  className={`min-h-[54px] min-w-[88px] px-4 rounded-2xl border-2 font-mono font-black text-sm uppercase tracking-wider shadow-xl transition-all active:scale-95 cursor-pointer ${
+                    adjacentInteractable
+                      ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 border-white shadow-[0_0_20px_rgba(251,191,36,0.65)]'
+                      : 'bg-slate-900/85 text-slate-200 border-slate-400/70'
+                  }`}
+                >
+                  ACAO
+                </button>
+              </div>
+            </>
+          ) : (
+            /* PC HUD: TOP RIGHT Tilt Toggle & Menu Button */
+            <div className="absolute top-4 right-4 flex items-center gap-2.5 z-20">
+              <button
+                id="toggle_map_tilt_btn"
+                onClick={() => setIsTilted(prev => !prev)}
+                className={`px-3 py-2 rounded-xl text-xs md:text-sm font-black border flex items-center gap-1.5 shadow-lg transition-all active:scale-95 ${
+                  isTilted 
+                    ? 'bg-blue-600 text-white border-blue-300 shadow-blue-500/40' 
+                    : 'bg-slate-800 text-slate-300 border-slate-600 hover:text-white'
+                }`}
+                title="Alternar Inclinacao 3D do Mapa"
+              >
+                <span>{isTilted ? '3D' : '2D'}</span>
+              </button>
+
+              <button
+                id="hud_open_menu_btn"
+                onClick={onToggleMenu}
+                className="px-4 py-2 bg-gradient-to-b from-blue-700 via-blue-900 to-[#050b33] hover:from-blue-600 hover:to-blue-800 text-white font-black text-sm md:text-base rounded-xl border-2 border-[#d8d8d8] shadow-[inset_0_0_0_1px_#000028,0_4px_12px_rgba(0,0,0,0.8)] flex items-center gap-2 cursor-pointer transition-all active:scale-95 uppercase tracking-wider select-none hover:shadow-[0_0_15px_rgba(56,189,248,0.5)]"
+                title="Abrir Menu do Jogo - Tecla M"
+              >
+                <span className="drop-shadow-[1px_1px_0_#000]">MENU - M</span>
+              </button>
+            </div>
+          )}
+
+          {/* OVERLAY MINIMAP - Somente no Mapa Mundi e apos receber o Mapa Oficial do Rei de Cornelia */}
+          {mapId === 'OVERWORLD' && !!player.storyFlags?.['map_unlocked'] && (
             <MinimapOverlay
               mapId={mapId}
               playerPos={{ x: player.x, y: player.y }}
@@ -2074,8 +2906,6 @@ export const Exploration: React.FC<ExplorationProps> = ({
               isMenuOpen={isMenuOpen}
             />
           )}
-
-
         </>
       )}
     </div>

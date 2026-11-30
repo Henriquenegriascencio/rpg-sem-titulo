@@ -26,10 +26,10 @@ const CLASS_INFO: Record<string, { emoji: string, weapon: Weapon, stats: any, de
   },
   'Monge': {
     emoji: '',
-    desc: 'Lutador desarmado. Causa alto dano com os punhos (quanto menos armas e armaduras pesadas usar, mais forte fica).',
+    desc: 'Lutador desarmado. Causa dano com os punhos e ganha agilidade sem armaduras pesadas.',
     role: 'Artes Marciais e Dano Desarmado',
-    weapon: { id: 'w_fist_monk', name: 'Punhos Vazios', type: 'punho', range: 1, damage: 26 },
-    stats: { hp: 110, maxHp: 110, mp: 30, maxMp: 30, sp: 0, maxSp: 100, batPwr: 30, def: 16, magDef: 12, mBlock: 12, vel: 14, vigor: 25, magPwr: 8, mov: 4, for: 25, int: 8 },
+    weapon: { id: 'w_fist_monk', name: 'Punhos Vazios', type: 'punho', range: 1, damage: 18 },
+    stats: { hp: 100, maxHp: 100, mp: 20, maxMp: 20, sp: 0, maxSp: 100, batPwr: 22, def: 13, magDef: 10, mBlock: 10, vel: 13, vigor: 20, magPwr: 8, mov: 4, for: 20, int: 8 },
     startingMagics: []
   },
   'Mago Branco': {
@@ -37,7 +37,7 @@ const CLASS_INFO: Record<string, { emoji: string, weapon: Weapon, stats: any, de
     desc: 'O curador do grupo. Especialista em magias de restauracao de HP, cura de condicoes e barreiras protetoras.',
     role: 'Cura e Suporte Sagrado',
     weapon: { id: 'w_staff_white', name: 'Maca de Carvalho', type: 'cajado', range: 2, damage: 12 },
-    stats: { hp: 70, maxHp: 70, mp: 90, maxMp: 90, sp: 0, maxSp: 100, batPwr: 12, def: 8, magDef: 24, mBlock: 22, vel: 9, vigor: 8, magPwr: 26, mov: 3, for: 8, int: 26 },
+    stats: { hp: 70, maxHp: 70, mp: 50, maxMp: 50, sp: 0, maxSp: 100, batPwr: 12, def: 8, magDef: 24, mBlock: 22, vel: 9, vigor: 8, magPwr: 26, mov: 3, for: 8, int: 26 },
     startingMagics: ['cura', 'antidoto_magico']
   },
   'Mago Negro': {
@@ -45,7 +45,7 @@ const CLASS_INFO: Record<string, { emoji: string, weapon: Weapon, stats: any, de
     desc: 'O especialista em dano magico elemental (Fogo, Gelo, Trovao) e maleficios arcanos para debilitar inimigos.',
     role: 'Dano Magico Elemental',
     weapon: { id: 'w_staff_black', name: 'Cajado Arcano', type: 'cajado', range: 3, damage: 10, aoe: true },
-    stats: { hp: 60, maxHp: 60, mp: 110, maxMp: 110, sp: 0, maxSp: 100, batPwr: 10, def: 6, magDef: 26, mBlock: 24, vel: 10, vigor: 6, magPwr: 30, mov: 3, for: 6, int: 30 },
+    stats: { hp: 60, maxHp: 60, mp: 60, maxMp: 60, sp: 0, maxSp: 100, batPwr: 10, def: 6, magDef: 26, mBlock: 24, vel: 10, vigor: 6, magPwr: 30, mov: 3, for: 6, int: 30 },
     startingMagics: ['fogo', 'gelo', 'trovao']
   },
   'Mago Vermelho': {
@@ -53,7 +53,7 @@ const CLASS_INFO: Record<string, { emoji: string, weapon: Weapon, stats: any, de
     desc: 'Pau para toda obra. Consegue usar armas razoaveis, armaduras intermediarias e aprende tanto magias brancas quanto negras.',
     role: 'Versatil Hibrido',
     weapon: { id: 'w_rapier_red', name: 'Florete de Aco', type: 'espada', range: 1, damage: 20 },
-    stats: { hp: 90, maxHp: 90, mp: 65, maxMp: 65, sp: 0, maxSp: 100, batPwr: 22, def: 15, magDef: 18, mBlock: 16, vel: 11, vigor: 18, magPwr: 20, mov: 3, for: 18, int: 20 },
+    stats: { hp: 90, maxHp: 90, mp: 36, maxMp: 36, sp: 0, maxSp: 100, batPwr: 22, def: 15, magDef: 18, mBlock: 16, vel: 11, vigor: 18, magPwr: 20, mov: 3, for: 18, int: 20 },
     startingMagics: ['fogo', 'cura']
   }
 };
@@ -152,16 +152,16 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({ onComplete
   const previewName = currentName.trim() || (editingSlot !== null ? `Heroi ${editingSlot + 1}` : 'Heroi');
 
   return (
-    <div className="fixed inset-0 bg-black flex flex-col items-center justify-center p-3 md:p-6 font-mono select-none z-50 overflow-hidden">
+    <div className="fixed inset-0 bg-black flex flex-col items-center justify-center p-3 md:p-6 font-mono select-none z-50 overflow-y-auto">
       {/* 4-Column Horizontal Layout for Widescreen */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-5 mb-4 w-full max-w-5xl px-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 md:gap-5 mb-4 w-full max-w-5xl px-2 sm:px-4">
         {party.map((hero, idx) => (
           <div 
             key={idx} 
             className="cursor-pointer transform hover:scale-105 transition-transform"
             onClick={() => handleSlotClick(idx)}
           >
-            <FFWindow className="aspect-[3/4] w-full max-h-64 md:max-h-72 mx-auto p-2.5 md:p-3 flex flex-col justify-between">
+            <FFWindow className="aspect-[4/5] sm:aspect-[3/4] w-full max-h-48 sm:max-h-64 md:max-h-72 mx-auto p-2 sm:p-2.5 md:p-3 flex flex-col justify-between">
               {hero ? (
                 <>
                   <div className="text-cyan-300 text-xs md:text-sm uppercase font-black tracking-wider text-center mt-0.5">
@@ -203,13 +203,13 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({ onComplete
         allFilled ? (
           <button 
             onClick={handleStart}
-            className="px-6 py-2.5 border-4 border-slate-200 text-white font-mono font-black text-xl md:text-2xl uppercase tracking-widest hover:bg-white/20 hover:text-cyan-200 transition-colors rounded-lg shadow-[inset_0_0_0_2px_#000,0_4px_6px_rgba(0,0,0,0.5)] flex items-center gap-2 animate-pulse mt-1 md:mt-2 cursor-pointer"
+            className="min-h-[48px] px-8 py-2.5 border-4 border-slate-200 text-white font-mono font-black text-xl md:text-2xl uppercase tracking-widest hover:bg-white/20 hover:text-cyan-200 transition-colors rounded-lg shadow-[inset_0_0_0_2px_#000,0_4px_6px_rgba(0,0,0,0.5)] flex items-center gap-2 animate-pulse mt-1 md:mt-2 cursor-pointer"
             style={{ background: 'linear-gradient(to bottom, #1e3a8a 0%, #000000 100%)' }}
           >
             Comecar
           </button>
         ) : (
-          <div className="text-slate-400 text-xs md:text-sm font-bold uppercase tracking-wider py-2 px-4 border border-slate-700 bg-slate-900/80 rounded-lg">
+          <div className="text-slate-400 text-xs md:text-sm font-bold uppercase tracking-wider py-2 px-4 border border-slate-700 bg-slate-900/80 rounded-lg text-center">
             Crie os 4 herois da equipe - {filledCount} de 4 para iniciar
           </div>
         )
@@ -280,7 +280,7 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({ onComplete
                       <button
                         key={cls}
                         onClick={() => handleClassChange(cls)}
-                        className={`flex items-center text-left hover:bg-white/20 px-2 py-1.5 rounded transition-all font-mono uppercase font-black text-sm md:text-base cursor-pointer ${
+                        className={`flex items-center text-left hover:bg-white/20 px-2 py-2 min-h-[44px] rounded transition-all font-mono uppercase font-black text-sm md:text-base cursor-pointer ${
                           isSelected 
                             ? 'text-cyan-300 bg-white/10 ring-1 ring-cyan-400/50' 
                             : 'text-white'
@@ -313,13 +313,13 @@ export const CharacterCreation: React.FC<CharacterCreationProps> = ({ onComplete
             <div className="flex justify-between items-center border-t-2 border-slate-400/60 pt-3 mt-3 w-full shrink-0">
               <button 
                 onClick={() => setEditingSlot(null)}
-                className="flex items-center gap-1.5 hover:bg-white/20 px-3 py-1.5 rounded text-slate-300 hover:text-white uppercase font-black text-base md:text-lg transition-colors cursor-pointer"
+                className="min-h-[44px] flex items-center gap-1.5 hover:bg-white/20 px-4 py-1.5 rounded text-slate-300 hover:text-white uppercase font-black text-base md:text-lg transition-colors cursor-pointer"
               >
                 Voltar
               </button>
               <button 
                 onClick={handleSaveHero}
-                className="flex items-center gap-1.5 hover:bg-white/20 px-4 py-1.5 rounded text-cyan-300 hover:text-white uppercase font-black text-base md:text-lg transition-colors cursor-pointer"
+                className="min-h-[44px] flex items-center gap-1.5 hover:bg-white/20 px-5 py-1.5 rounded text-cyan-300 hover:text-white uppercase font-black text-base md:text-lg transition-colors cursor-pointer"
               >
                 Confirmar
               </button>

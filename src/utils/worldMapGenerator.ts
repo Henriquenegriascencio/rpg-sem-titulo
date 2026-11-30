@@ -107,68 +107,57 @@ export function generateOverworldMap(): MapTile[][] {
   fillOrganicLand(22, 94, 15, 13, '.', 0.26); // Western Cape & Peninsula
   fillOrganicLand(74, 91, 21, 17, '.', 0.25); // Eastern Preludio plains & hills
   fillOrganicLand(56, 102, 20, 10, '.', 0.24); // Southern coastal bays
-  fillOrganicLand(40, 80, 21, 10, '.', 0.24); // Northern Cornelia pastures
+  fillOrganicLand(40, 80, 19, 10, '.', 0.24); // Northern Cornelia pastures & foothills
 
-  // Western scenic mountains overlooking the sea, curved naturally
+  // Continuous Cornelia northern mountain range from western sea (10,87) to river bank (58,77)
   carveCurvedPass(
     [
-      { x: 11, y: 90 },
-      { x: 12, y: 83 },
-      { x: 15, y: 76 },
-      { x: 19, y: 72 },
+      { x: 11, y: 88.5 },
+      { x: 15, y: 84 },
+      { x: 20, y: 80 },
+      { x: 28, y: 76.5 },
+      { x: 40, y: 76.5 },
+      { x: 52, y: 76.5 },
+      { x: 57, y: 76.5 },
     ],
-    2.4,
+    3.5,
     'M',
-    ['.', 'D', 'T']
+    ['.', 'D', 'T', '~']
   );
 
-  // Curved northern Cornelia ridge clusters with wide scenic valleys
-  carveCurvedPass(
-    [
-      { x: 20, y: 71 },
-      { x: 26, y: 69 },
-      { x: 33, y: 70 },
-    ],
-    2.1,
-    'M',
-    ['.', 'D', 'T']
-  );
-  carveCurvedPass(
-    [
-      { x: 42, y: 69 },
-      { x: 48, y: 67 },
-      { x: 54, y: 69 },
-    ],
-    2.1,
-    'M',
-    ['.', 'D', 'T']
-  );
-
-  // River flowing from northern hills to southern sea, winding organically
+  // River flowing from central strait to southern sea, winding organically
   const riverPoints = [
-    { x: 58, y: 70 },
-    { x: 60, y: 75 },
-    { x: 57, y: 82 },
+    { x: 59, y: 71 },
+    { x: 59, y: 77 },
+    { x: 58, y: 83 },
     { x: 58, y: 88 },
-    { x: 61, y: 94 },
+    { x: 59, y: 94 },
     { x: 58, y: 100 },
-    { x: 55, y: 106 },
+    { x: 56, y: 106 },
     { x: 56, y: 113 },
   ];
-  carveCurvedPass(riverPoints, 1.05, '~');
+  carveCurvedPass(riverPoints, 1.35, '~');
 
   // Rich forest groves scattered naturally across Cornelia realm
   fillOrganicLand(28, 88, 6, 5, 'T', 0.30);
   fillOrganicLand(44, 98, 7, 5, 'T', 0.28);
-  fillOrganicLand(46, 78, 5, 4, 'T', 0.25);
   fillOrganicLand(68, 98, 6, 5, 'T', 0.28);
   fillOrganicLand(66, 82, 5, 4, 'T', 0.25);
   fillOrganicLand(20, 96, 4.5, 3.5, 'T', 0.25);
 
-  // Foothills and crags surrounding Caverna do Preludio (78, 88)
+  // Foothills and crags surrounding Caverna do Preludio (78, 88) - connected south & east arc
   fillOrganicLand(78, 83.5, 7.5, 2.8, 'M', 0.22);
   fillOrganicLand(84, 88, 3, 4.8, 'M', 0.22);
-  fillOrganicLand(74, 92.5, 6.5, 2.2, 'M', 0.22);
+  carveCurvedPass(
+    [
+      { x: 84, y: 89 },
+      { x: 81, y: 92 },
+      { x: 74, y: 92.5 },
+    ],
+    1.8,
+    'M',
+    ['.', 'T']
+  );
 
   // Causeway & curved coastal headlands connecting Cornelia realm to Eastern Continent
   fillOrganicLand(84, 80, 6.5, 5, '.', 0.24);
@@ -264,17 +253,17 @@ export function generateOverworldMap(): MapTile[][] {
     ['.', 'T']
   ); // Curved south ridge
 
-  // Conexao Nao-Linear 1: Corredor Central curvado ligando Cornelia ao Planalto Central
-  fillOrganicLand(54, 66, 9, 8, '.', 0.24);
+  // Estreito Central curvado separando Planalto Central do Continente Ocidental e Cornelia
   carveCurvedPass(
     [
-      { x: 54, y: 74 },
-      { x: 56, y: 68 },
-      { x: 55, y: 62 },
+      { x: 54, y: 55 },
+      { x: 55, y: 59 },
+      { x: 58, y: 63 },
+      { x: 60, y: 67 },
+      { x: 59, y: 72 },
     ],
-    2.6,
-    '.',
-    ['~', 'M']
+    2.2,
+    '~'
   );
 
   // Conexao Nao-Linear 2: Passagem do Dragao curvada ligando Planalto Central a Pravoca
@@ -330,6 +319,18 @@ export function generateOverworldMap(): MapTile[][] {
   if (westSegment.length > 1) carveCurvedPass(westSegment, 1.8, 'M');
   if (eastSegment.length > 1) carveCurvedPass(eastSegment, 1.8, 'M');
 
+  // North-central alpine reinforcement matching ridge silhouette
+  carveCurvedPass(
+    [
+      { x: 61, y: 8.5 },
+      { x: 67, y: 8 },
+      { x: 73, y: 7.5 },
+    ],
+    1.6,
+    'M',
+    ['.', 'D', 'T']
+  );
+
   fillOrganicLand(88, 16, 7.5, 3.8, 'M', 0.24);
   fillOrganicLand(114, 26, 5.5, 7.5, 'M', 0.24);
 
@@ -339,56 +340,74 @@ export function generateOverworldMap(): MapTile[][] {
   fillOrganicLand(68, 22, 5, 4, 'T', 0.25);
 
   // =========================================================================
-  // 5. CONTINENTE OCIDENTAL - DESERTO & SANTUARIO DA TERRA
+  // 5. CONTINENTE OCIDENTAL - FLORESTAS DENSAS & SANTUARIO DA TERRA
   // =========================================================================
-  fillOrganicLand(26, 52, 23, 19, 'D', 0.26); // Sprawling curved western desert
-  fillOrganicLand(22, 50, 13, 11, '.', 0.24); // Oasis and canyon basin
-  fillOrganicLand(32, 54, 5, 4, 'T', 0.25); // Desert grove
+  // Expansive lush western landmass & southern plains north of Cornelia mountain wall
+  fillOrganicLand(33, 69, 18, 4.2, '.', 0.18); // Grass corridor north of Cornelia mountains
+  fillOrganicLand(27, 53, 21, 13.5, '.', 0.20); // Western continent core plains
+  fillOrganicLand(39, 53, 11.5, 13.5, 'T', 0.20); // Massive eastern-half dense forest reaching bridge
+  fillOrganicLand(40, 62, 8.5, 6.2, 'T', 0.20); // Southern forest bulge toward y=68
+  fillOrganicLand(28, 56, 7.5, 5.5, 'T', 0.20); // Central-west forest bridge into Santuario da Terra
+  fillOrganicLand(6, 52, 5.2, 11.5, 'T', 0.18); // Expanded western outer forest coastline (x:1..11)
+  fillOrganicLand(6, 56, 5.5, 4.2, 'T', 0.15); // Westernmost forest cape (x:0..11)
+  fillOrganicLand(9.5, 61, 4.5, 3.8, 'T', 0.18); // Southwest forest bend
+  fillOrganicLand(9.5, 52, 2.2, 6.5, '.', 0.14); // Scenic grass valley between west coast woods and mountains
+  fillOrganicLand(9.5, 61.5, 2.2, 2.2, '.', 0.14); // Small grassy glade inside southwest forest
+  fillOrganicLand(23, 49, 6.2, 6.2, '.', 0.16); // Lush inner clearing around Santuario da Terra
 
-  // Conexao Nao-Linear 4: Rodovia Costeira Ocidental curvada
-  fillOrganicLand(22, 70, 9, 10, '.', 0.24);
-  fillOrganicLand(22, 60, 8.5, 7.5, 'D', 0.24);
+  // Carve narrow curved bay separating Western Forest (x<=52) from Cidadela plateau (x>=58)
   carveCurvedPass(
     [
-      { x: 21, y: 78 },
-      { x: 23, y: 70 },
-      { x: 21, y: 61 },
+      { x: 54.5, y: 49 },
+      { x: 54.5, y: 53 },
+      { x: 54.5, y: 58 },
+      { x: 57, y: 63 },
+      { x: 59, y: 68 },
     ],
-    3.0,
-    '.',
-    ['~', 'M']
+    2.1,
+    '~'
   );
 
-  // Conexao Nao-Linear 5: Desfiladeiro Ocidental curvado ligando Deserto a Torre da Miragem
-  fillOrganicLand(34, 30, 9, 9, 'D', 0.25);
+  // Small southern cove/inlet along southeast forest border
   carveCurvedPass(
     [
-      { x: 28, y: 38 },
+      { x: 45, y: 66.5 },
+      { x: 44.5, y: 69 },
+    ],
+    1.1,
+    '~'
+  );
+
+  // Conexao Nao-Linear 5: Desfiladeiro Ocidental curvado ligando Floresta Ocidental ao Deserto da Miragem
+  fillOrganicLand(33, 30, 10, 8.8, 'D', 0.24);
+  carveCurvedPass(
+    [
+      { x: 29, y: 37 },
       { x: 34, y: 31 },
       { x: 41, y: 25 },
     ],
     3.2,
     'D',
-    ['~', 'M']
+    ['~', 'M', '.']
   );
 
-  // Redrock canyon bluffs curved around Santuario da Terra
+  // Mountain crescent curved around west and north of Santuario da Terra
   carveCurvedPass(
     [
       { x: 16, y: 57 },
-      { x: 13, y: 48 },
-      { x: 15, y: 40 },
-      { x: 24, y: 39 },
+      { x: 14, y: 49 },
+      { x: 15, y: 41.5 },
+      { x: 24, y: 39.5 },
       { x: 31, y: 41 },
     ],
-    2.5,
+    2.4,
     'M',
-    ['.', 'D', 'T']
+    ['.', 'D', 'T', '~']
   );
 
   // Western Causeway coastal headland rounding
-  fillOrganicLand(43, 52, 4.5, 4.5, 'D', 0.22);
-  fillOrganicLand(67, 52, 4.5, 4.5, '.', 0.22);
+  fillOrganicLand(47, 52, 4.5, 4.5, 'T', 0.20);
+  fillOrganicLand(64, 52, 4.5, 4.5, '.', 0.20);
 
   // =========================================================================
   // 6. ILHA SAGRADA DE CHAOS & CANAL CURVADO (Noroeste)
@@ -397,16 +416,16 @@ export function generateOverworldMap(): MapTile[][] {
   fillOrganicLand(16, 14, 8.8, 6.8, 'M', 0.24); // Mountain rim
   fillOrganicLand(16, 14, 5.2, 4.2, '.', 0.20); // Inner temple clearing
 
-  // Curved ocean bay/strait separating Chaos Island from mainland (replaces square cutout!)
+  // Curved ocean bay/strait separating Chaos Island from mainland (keeps east rim x=20..21 intact!)
   carveCurvedPass(
     [
-      { x: 29, y: 4 },
-      { x: 27, y: 10 },
-      { x: 26, y: 15 },
-      { x: 27, y: 21 },
-      { x: 29, y: 27 },
+      { x: 30, y: 4 },
+      { x: 28, y: 10 },
+      { x: 27, y: 15 },
+      { x: 28, y: 21 },
+      { x: 30, y: 27 },
     ],
-    5.0,
+    4.6,
     '~'
   );
 
@@ -415,7 +434,6 @@ export function generateOverworldMap(): MapTile[][] {
   fillOrganicLand(43, 15, 5, 4.5, 'D', 0.24);
 
   // Scenic outer ocean islets for natural archipelago silhouette
-  fillOrganicDisc(10, 62, 3.0, '.');
   fillOrganicDisc(70, 110, 2.8, 'D');
   fillOrganicDisc(98, 97, 3.0, '.');
   fillOrganicDisc(148, 72, 2.6, 'D');
@@ -551,27 +569,50 @@ export function generateOverworldMap(): MapTile[][] {
   };
 
   // Cornelia plain & spawn safety (36, 96) + Cornelia Castle (36, 84)
-  fillOrganicLand(37, 90, 6.2, 8.8, '.', 0.18);
+  fillOrganicLand(37, 90, 6.2, 7.2, '.', 0.18);
   clearCircle(36, 96, 2.2, '.');
   clearCircle(36, 84, 2.2, '.');
   setTile(36, 84, 'C');
 
-  // River bridges in Cornelia realm (only place bridge planks over actual river water)
-  for (let bx = 55; bx <= 62; bx++) {
-    if (getTile(bx, 88) === '~') setTile(bx, 88, 'B');
-    if (getTile(bx, 76) === '~') setTile(bx, 76, 'B');
-  }
-
-  // Royal Bridge connecting Cornelia to Pravoca continent: carve sea strait first, then span with horizontal bridge
+  // Reinforce continuous Cornelia northern mountain seal (ocean 10,87 to river 57,76)
   carveCurvedPass(
     [
-      { x: 85, y: 72 },
+      { x: 11, y: 88.5 },
+      { x: 15, y: 84 },
+      { x: 20, y: 80 },
+      { x: 28, y: 76.5 },
+      { x: 40, y: 76.5 },
+      { x: 52, y: 76.5 },
+      { x: 56, y: 76.5 },
+    ],
+    3.2,
+    'M',
+    ['.', 'D', 'T']
+  );
+  // Ensure river stays crisp and unbroken north and south of y=88 bridge
+  for (let ry = 72; ry <= 86; ry++) {
+    setTile(58, ry, '~');
+    setTile(59, ry, '~');
+  }
+
+  // Single river bridge in Cornelia realm at y=88 (northern bridge removed)
+  for (let bx = 55; bx <= 62; bx++) {
+    if (getTile(bx, 88) === '~') setTile(bx, 88, 'B');
+  }
+
+  // Royal Bridge connecting Cornelia to Pravoca continent: carve complete sea strait first, then span with horizontal bridge
+  carveCurvedPass(
+    [
+      { x: 83, y: 65 },
+      { x: 84, y: 69 },
+      { x: 85, y: 73 },
       { x: 86, y: 77.5 },
       { x: 88, y: 82 },
-      { x: 91, y: 86 },
-      { x: 94, y: 90 },
+      { x: 91, y: 87 },
+      { x: 95, y: 92 },
+      { x: 98, y: 97 },
     ],
-    1.7,
+    1.85,
     '~'
   );
   clearCircle(83, 77.5, 1.4, '.');
@@ -626,24 +667,24 @@ export function generateOverworldMap(): MapTile[][] {
   setTile(52, 22, '4');
 
   // Santuario da Terra (22, 50) & Western Causeway
-  clearCircle(22, 50, 1.8, '.');
+  clearCircle(22, 50, 2.2, '.');
   setTile(22, 50, '1');
-  clearCircle(51, 52.5, 1.6, 'D');
-  clearCircle(60, 52.5, 1.8, '.');
-  setTile(57, 54, '~');
-  for (let bx = 51; bx <= 60; bx++) {
-    if (getTile(bx, 52) === '~') setTile(bx, 52, 'B');
-    if (getTile(bx, 53) === '~') setTile(bx, 53, 'B');
+  clearCircle(51, 52.5, 1.6, 'T');
+  clearCircle(59, 52.5, 1.8, '.');
+  for (let bx = 53; bx <= 57; bx++) {
+    setTile(bx, 52, 'B');
+    setTile(bx, 53, 'B');
   }
 
-  // Chaos Island Portal (16, 14) & Chaos Bridge
-  clearCircle(16, 14, 2.6, '.');
-  clearCircle(20, 14.5, 1.8, '.');
-  clearCircle(33, 14.5, 2.0, '.');
-  for (let bx = 20; bx <= 33; bx++) {
-    if (getTile(bx, 14) === '~') setTile(bx, 14, 'B');
-    if (getTile(bx, 15) === '~') setTile(bx, 15, 'B');
+  // Chaos Island Portal (16, 14) - Closed mountain rim (accessed by sea vessel, no bridge)
+  clearCircle(16, 14, 2.5, '.');
+  clearCircle(18, 14, 1.2, '.');
+  for (let ry = 12; ry <= 16; ry++) {
+    setTile(20, ry, 'M');
+    setTile(21, ry, 'M');
+    setTile(22, ry, '~');
   }
+  clearCircle(33, 14.5, 2.0, '.');
   setTile(16, 14, '5');
 
   // Overworld Treasure Chests (rounded accessible clearings)
@@ -656,7 +697,7 @@ export function generateOverworldMap(): MapTile[][] {
   setTile(84, 96, 'X');
 
   // 3. Costa dos Naufragos (122, 84)
-  clearCircle(122, 84, 1.6, 'D');
+  clearCircle(122, 84, 1.6, '.');
   setTile(122, 84, 'X');
 
   // 4. Fenda Vulcanica de Gulg (148, 104)
@@ -687,11 +728,11 @@ export function generateOverworldMap(): MapTile[][] {
   clearCircle(116, 20, 1.6, '.');
   setTile(116, 20, 'X');
 
-  // 6. Oasis Perdido do Deserto (32, 44)
-  clearCircle(32, 44, 2.4, 'D');
-  setTile(34, 44, '~');
+  // 6. Bosque Perdido do Oeste (32, 44)
+  clearCircle(32, 44, 1.6, 'T');
   setTile(35, 44, '~');
-  setTile(34, 45, '~');
+  setTile(36, 44, '~');
+  setTile(35, 45, '~');
   setTile(32, 44, 'X');
 
   return map;

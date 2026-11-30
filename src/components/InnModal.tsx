@@ -4,6 +4,7 @@ import { soundFX } from '../utils/audio';
 import { FF6ActionIcon, FF6StatusIcon } from './FF6Icons';
 import { canHeroUseMagic } from '../utils/magicData';
 import { NPCPortrait } from './HeroPortrait';
+import { useDeviceMode } from '../context/DeviceModeContext';
 
 interface InnModalProps {
   townName: string;
@@ -61,6 +62,7 @@ export const InnModal: React.FC<InnModalProps> = ({
   onRest,
   onClose
 }) => {
+  const { isMobile } = useDeviceMode();
   const [rested, setRested] = useState(false);
   const [activeCommand, setActiveCommand] = useState<'REST' | 'EXIT'>('REST');
   const [hoveredCommand, setHoveredCommand] = useState<'REST' | 'EXIT'>('REST');
@@ -92,23 +94,23 @@ export const InnModal: React.FC<InnModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 md:p-4 bg-black/85 backdrop-blur-sm select-none font-mono">
-      <div className="w-full max-w-5xl flex flex-col gap-2.5">
+    <div className={`fixed inset-0 z-50 flex ${isMobile ? 'items-end justify-center p-0' : 'items-center justify-center p-2 md:p-4'} bg-black/85 backdrop-blur-sm select-none font-mono`}>
+      <div className={`w-full max-w-5xl flex flex-col ${isMobile ? 'gap-1.5 max-h-[92dvh] p-1.5' : 'gap-2.5'}`}>
         
-        {/* ROW 1: Type / Category (Left) + Dialogue Message (Right) */}
-        <div className="flex gap-2.5 w-full">
+        {/* ROW 1: Type / Category Left + Dialogue Message Right */}
+        <div className={`flex ${isMobile ? 'gap-1.5' : 'gap-2.5'} w-full`}>
           {/* Top Left: Category Badge */}
-          <FF6Box id="inn_category_box" className="w-40 md:w-56 h-14 md:h-16 items-center justify-center gap-2 shrink-0">
-            <FF6ActionIcon type="inn" size={20} />
-            <span className="text-[#00f0ff] text-lg md:text-2xl font-black tracking-wider drop-shadow-[1px_1px_0_#000]">
+          <FF6Box id="inn_category_box" className={`${isMobile ? 'w-28 h-12 px-2' : 'w-40 md:w-56 h-14 md:h-16'} items-center justify-center gap-1.5 shrink-0`}>
+            <FF6ActionIcon type="inn" size={isMobile ? 16 : 20} />
+            <span className={`text-[#00f0ff] ${isMobile ? 'text-sm' : 'text-lg md:text-2xl'} font-black tracking-wider drop-shadow-[1px_1px_0_#000]`}>
               Pousada
             </span>
           </FF6Box>
 
           {/* Top Right: Innkeeper Dialogue */}
-          <FF6Box id="inn_dialogue_box" className="flex-1 h-14 md:h-16 items-center gap-3 px-3 md:px-4">
-            <NPCPortrait spriteType="INNKEEPER" name="Estalajadeiro" className="w-10 h-10 md:w-11 md:h-11" />
-            <span className="text-white text-sm md:text-lg font-bold tracking-wide truncate drop-shadow-[1px_1px_0_#000]">
+          <FF6Box id="inn_dialogue_box" className={`flex-1 ${isMobile ? 'h-12 px-2.5' : 'h-14 md:h-16 px-3 md:px-4'} items-center gap-2.5 min-w-0`}>
+            <NPCPortrait spriteType="INNKEEPER" name="Estalajadeiro" className={`${isMobile ? 'w-8 h-8' : 'w-10 h-10 md:w-11 md:h-11'} shrink-0`} />
+            <span className={`text-white ${isMobile ? 'text-xs' : 'text-sm md:text-lg'} font-bold tracking-wide truncate drop-shadow-[1px_1px_0_#000]`}>
               {rested 
                 ? 'Equipe totalmente revigorada! HP, MP e energias restaurados!' 
                 : `Bem-vindos a Estalagem de ${townName}! Desejam passar a noite?`}
@@ -116,18 +118,18 @@ export const InnModal: React.FC<InnModalProps> = ({
           </FF6Box>
         </div>
 
-        {/* ROW 2: Command Actions (Left) + Gold Display (Right) */}
-        <div className="flex gap-2.5 w-full">
+        {/* ROW 2: Command Actions Left + Gold Display Right */}
+        <div className={`flex ${isMobile ? 'gap-1.5' : 'gap-2.5'} w-full`}>
           {/* Middle Left: Command Menu */}
-          <FF6Box id="inn_commands_box" className="flex-1 h-14 md:h-16 items-center px-4 md:px-6">
-            <div className="flex items-center gap-8 md:gap-16 text-sm md:text-lg font-black">
+          <FF6Box id="inn_commands_box" className={`flex-1 ${isMobile ? 'h-12 px-3' : 'h-14 md:h-16 px-4 md:px-6'} items-center min-w-0`}>
+            <div className={`flex items-center w-full ${isMobile ? 'gap-4 text-xs' : 'gap-8 md:gap-16 text-sm md:text-lg'} font-black`}>
               
               {/* REST Command */}
               <button
                 id="inn_cmd_rest"
                 onClick={() => { setActiveCommand('REST'); handleRest(); }}
                 onMouseEnter={() => setHoveredCommand('REST')}
-                className="flex items-center gap-1.5 cursor-pointer text-white hover:text-cyan-200 transition-colors"
+                className="flex items-center gap-1.5 cursor-pointer text-white hover:text-cyan-200 transition-colors min-h-[40px]"
               >
                 <FF6Cursor active={activeCommand === 'REST' || hoveredCommand === 'REST'} />
                 <FF6ActionIcon type="inn" size={16} />
@@ -139,7 +141,7 @@ export const InnModal: React.FC<InnModalProps> = ({
                 id="inn_cmd_exit"
                 onClick={() => { soundFX.playCancel(); onClose(); }}
                 onMouseEnter={() => setHoveredCommand('EXIT')}
-                className="flex items-center gap-1.5 cursor-pointer text-white hover:text-cyan-200 transition-colors ml-auto"
+                className="flex items-center gap-1.5 cursor-pointer text-white hover:text-cyan-200 transition-colors ml-auto min-h-[40px]"
               >
                 <FF6Cursor active={hoveredCommand === 'EXIT'} />
                 <FF6ActionIcon type="escape" size={16} />
@@ -149,21 +151,21 @@ export const InnModal: React.FC<InnModalProps> = ({
           </FF6Box>
 
           {/* Middle Right: Gold Display */}
-          <FF6Box id="inn_gold_box" className="w-40 md:w-56 h-14 md:h-16 items-center justify-end px-4 md:px-5 shrink-0">
-            <div className="flex items-center gap-2">
-              <FF6ActionIcon type="gold" size={20} />
-              <span className="text-white text-base md:text-2xl font-mono font-black drop-shadow-[1px_1px_0_#000]">
+          <FF6Box id="inn_gold_box" className={`${isMobile ? 'w-28 h-12 px-2.5' : 'w-40 md:w-56 h-14 md:h-16 px-4 md:px-5'} items-center justify-end shrink-0`}>
+            <div className="flex items-center gap-1.5">
+              <FF6ActionIcon type="gold" size={isMobile ? 16 : 20} />
+              <span className={`text-white ${isMobile ? 'text-sm' : 'text-base md:text-2xl'} font-mono font-black drop-shadow-[1px_1px_0_#000]`}>
                 {gold > 0 ? gold : 'ESTADIA'}
               </span>
-              <span className="text-[#00f0ff] text-sm md:text-lg font-black drop-shadow-[1px_1px_0_#000]">
+              <span className={`text-[#00f0ff] ${isMobile ? 'text-xs' : 'text-sm md:text-lg'} font-black drop-shadow-[1px_1px_0_#000]`}>
                 {gold > 0 ? 'GP' : ''}
               </span>
             </div>
           </FF6Box>
         </div>
 
-        {/* ROW 3: Large Main Workspace Area (Clean FF6 Layout, No Miniboxes) */}
-        <FF6Box id="inn_main_viewport" className="w-full h-[400px] md:h-[460px] flex-col p-4 md:p-6 overflow-hidden relative">
+        {/* ROW 3: Large Main Workspace Area */}
+        <FF6Box id="inn_main_viewport" className={`w-full ${isMobile ? 'h-[60dvh] rounded-t-xl p-3' : 'h-[400px] md:h-[460px] p-4 md:p-6'} flex-col overflow-hidden relative`}>
           
           {/* Sleeping Fade Overlay Animation */}
           {isSleeping && (
@@ -243,7 +245,7 @@ export const InnModal: React.FC<InnModalProps> = ({
               <button
                 onClick={handleRest}
                 disabled={isSleeping}
-                className="py-2.5 px-6 rounded-lg font-black text-sm md:text-base uppercase tracking-wider bg-yellow-500 hover:bg-yellow-400 text-black border border-yellow-200 transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer"
+                className="min-h-[44px] w-full sm:w-auto py-2.5 px-6 rounded-lg font-black text-sm md:text-base uppercase tracking-wider bg-yellow-500 hover:bg-yellow-400 text-black border border-yellow-200 transition-all active:scale-95 shadow-[inset_0_0_0_1px_#000] cursor-pointer"
               >
                 {rested ? 'DORMIR NOVAMENTE' : 'DORMIR NO APOSENTO'}
               </button>

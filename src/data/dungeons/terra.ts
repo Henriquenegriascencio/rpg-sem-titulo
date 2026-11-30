@@ -175,11 +175,11 @@ export const dungeonTerra: DungeonArea = {
         y: 13,
         type: 'boss_terra',
         isMiniBoss: true,
-        stats: { hp: 550, maxHp: 550, mp: 60, maxMp: 60, sp: 0, maxSp: 100, batPwr: 34, def: 28, magDef: 16, mBlock: 10, vel: 9, vigor: 30, magPwr: 14, mov: 3, for: 30, int: 14 },
+        stats: { hp: 2100, maxHp: 2100, mp: 100, maxMp: 100, sp: 0, maxSp: 100, batPwr: 52, def: 32, magDef: 24, mBlock: 16, vel: 11, vigor: 38, magPwr: 24, mov: 3, for: 38, int: 24 },
         weapon: WEAPONS.espada_aco,
         emoji: '',
-        goldReward: 380,
-        expReward: 420
+        goldReward: 750,
+        expReward: 850
       }
     },
     {
@@ -219,11 +219,11 @@ export const dungeonTerra: DungeonArea = {
         y: 7,
         type: 'boss_terra',
         isBoss: true,
-        stats: { hp: 950, maxHp: 950, mp: 150, maxMp: 150, sp: 0, maxSp: 100, batPwr: 36, def: 28, magDef: 36, mBlock: 26, vel: 13, vigor: 25, magPwr: 38, mov: 3, for: 25, int: 38 },
+        stats: { hp: 3200, maxHp: 3200, mp: 180, maxMp: 180, sp: 0, maxSp: 100, batPwr: 54, def: 30, magDef: 40, mBlock: 28, vel: 15, vigor: 34, magPwr: 48, mov: 3, for: 34, int: 48 },
         weapon: WEAPONS.cajado_anciao,
         emoji: '',
-        goldReward: 600,
-        expReward: 650
+        goldReward: 1100,
+        expReward: 1250
       }
     }
   ]

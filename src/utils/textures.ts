@@ -66,6 +66,14 @@ export interface ExplorationTextures {
   innWallM: HTMLCanvasElement;
   innWallR: HTMLCanvasElement;
   innDoor: HTMLCanvasElement;
+  castleRoofL: HTMLCanvasElement;
+  castleRoofM: HTMLCanvasElement;
+  castleRoofR: HTMLCanvasElement;
+  castleCrest: HTMLCanvasElement;
+  castleWallL: HTMLCanvasElement;
+  castleWallM: HTMLCanvasElement;
+  castleWallR: HTMLCanvasElement;
+  castleDoor: HTMLCanvasElement;
   cobble: HTMLCanvasElement;
   cobblePravoca?: HTMLCanvasElement;
   cobbleGaia?: HTMLCanvasElement;
@@ -2158,6 +2166,92 @@ export const generateTextures = (tileSize: number): ExplorationTextures => {
     ctx.fillStyle = '#fbbf24';
     ctx.fillRect(tileSize * 0.5 - 1, 21, 2, 3);
     drawBeveledBlock(ctx, tileSize * 0.5 - 12, tileSize - 4, 24, 4, '#94a3b8', '#e2e8f0', '#475569', '#090d16');
+  });
+
+  // 5. ROYAL CASTLE CONNECTED TILES (Grand stone battlements, royal azure spires, golden crest & palace gate)
+  const castleRoofL = createTileCanvas(tileSize, (ctx) => {
+    drawRoofWallL(ctx, '#1e3a8a', '#1d4ed8', '#3b82f6', '#fbbf24', '#cbd5e1', '#93c5fd', '#475569');
+    drawBeveledBlock(ctx, 4, 2, 10, 7, '#64748b', '#94a3b8', '#334155', '#090d16');
+  });
+
+  const castleRoofM = createTileCanvas(tileSize, (ctx) => {
+    drawRoofWallM(ctx, '#1e3a8a', '#1d4ed8', '#3b82f6', '#1e40af', '#fbbf24', '#cbd5e1');
+    drawBeveledBlock(ctx, 2, 2, 12, 6, '#64748b', '#94a3b8', '#334155', '#090d16');
+    drawBeveledBlock(ctx, tileSize - 14, 2, 12, 6, '#64748b', '#94a3b8', '#334155', '#090d16');
+  });
+
+  const castleRoofR = createTileCanvas(tileSize, (ctx) => {
+    drawRoofWallR(ctx, '#1e3a8a', '#1d4ed8', '#3b82f6', '#fbbf24', '#cbd5e1', '#475569');
+    drawBeveledBlock(ctx, tileSize - 14, 2, 10, 7, '#64748b', '#94a3b8', '#334155', '#090d16');
+  });
+
+  const castleCrest = createTileCanvas(tileSize, (ctx) => {
+    drawRoofWallM(ctx, '#1e3a8a', '#1d4ed8', '#3b82f6', '#1e40af', '#fbbf24', '#cbd5e1');
+    drawPixelOutlineRect(ctx, tileSize * 0.5 - 9, 4, 18, 22, '#f59e0b', '#090d16');
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(tileSize * 0.5 - 7, 6, 14, 18);
+    // Golden crown emblem
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(tileSize * 0.5 - 5, 16, 10, 4);
+    ctx.fillRect(tileSize * 0.5 - 5, 12, 2, 4);
+    ctx.fillRect(tileSize * 0.5 - 1, 10, 2, 6);
+    ctx.fillRect(tileSize * 0.5 + 3, 12, 2, 4);
+  });
+
+  const castleWallL = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.4)';
+    ctx.fillRect(2, tileSize - 2, tileSize - 2, 2);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(2, 0, tileSize - 2, tileSize);
+    drawBeveledBlock(ctx, 3, 0, tileSize - 3, tileSize - 8, '#64748b', '#94a3b8', '#334155', '#090d16');
+    drawBeveledBlock(ctx, 3, tileSize - 8, tileSize - 3, 7, '#475569', '#64748b', '#1e293b', '#090d16');
+    // Royal blue banner + arrow slit window
+    drawPixelOutlineRect(ctx, 8, 5, 8, 18, '#1d4ed8', '#090d16');
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(11, 8, 2, 10);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(tileSize - 11, 8, 4, 14);
+  });
+
+  const castleWallM = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.4)';
+    ctx.fillRect(0, tileSize - 2, tileSize, 2);
+    drawBeveledBlock(ctx, 0, 0, tileSize, tileSize - 8, '#64748b', '#94a3b8', '#334155', '#090d16');
+    drawBeveledBlock(ctx, 0, tileSize - 8, tileSize, 7, '#475569', '#64748b', '#1e293b', '#090d16');
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 10, tileSize, 1);
+    ctx.fillRect(0, 21, tileSize, 1);
+    drawPixelOutlineRect(ctx, tileSize * 0.5 - 5, 7, 10, 14, '#fef08a', '#090d16');
+    ctx.fillStyle = '#1e3a8a';
+    ctx.fillRect(tileSize * 0.5 - 1, 7, 2, 14);
+  });
+
+  const castleWallR = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.4)';
+    ctx.fillRect(0, tileSize - 2, tileSize - 2, 2);
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, tileSize - 2, tileSize);
+    drawBeveledBlock(ctx, 0, 0, tileSize - 3, tileSize - 8, '#64748b', '#94a3b8', '#334155', '#090d16');
+    drawBeveledBlock(ctx, 0, tileSize - 8, tileSize - 3, 7, '#475569', '#64748b', '#1e293b', '#090d16');
+    drawPixelOutlineRect(ctx, tileSize - 16, 5, 8, 18, '#1d4ed8', '#090d16');
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(tileSize - 13, 8, 2, 10);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(7, 8, 4, 14);
+  });
+
+  const castleDoor = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = 'rgba(9, 13, 22, 0.4)';
+    ctx.fillRect(0, tileSize - 2, tileSize, 2);
+    drawBeveledBlock(ctx, 0, 0, tileSize, tileSize - 8, '#64748b', '#94a3b8', '#334155', '#090d16');
+    drawBeveledBlock(ctx, 0, tileSize - 8, tileSize, 7, '#475569', '#64748b', '#1e293b', '#090d16');
+    drawBeveledBlock(ctx, tileSize * 0.5 - 12, 4, 24, tileSize - 6, '#b45309', '#f59e0b', '#78350f', '#090d16');
+    drawBeveledBlock(ctx, tileSize * 0.5 - 9, 8, 8, tileSize - 12, '#78350f', '#92400e', '#451a03', '#090d16');
+    drawBeveledBlock(ctx, tileSize * 0.5 + 1, 8, 8, tileSize - 12, '#78350f', '#92400e', '#451a03', '#090d16');
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(tileSize * 0.5 - 3, 18, 2, 4);
+    ctx.fillRect(tileSize * 0.5 + 1, 18, 2, 4);
+    drawBeveledBlock(ctx, tileSize * 0.5 - 13, tileSize - 4, 26, 4, '#cbd5e1', '#f8fafc', '#64748b', '#090d16');
   });
 
   // 24. TOWN COBBLESTONE (Authentic 16-bit beveled pavers with mortar & Bayer stone wear)
@@ -5109,6 +5203,14 @@ export const generateTextures = (tileSize: number): ExplorationTextures => {
     innWallM,
     innWallR,
     innDoor,
+    castleRoofL,
+    castleRoofM,
+    castleRoofR,
+    castleCrest,
+    castleWallL,
+    castleWallM,
+    castleWallR,
+    castleDoor,
     cobble,
     cobblePravoca,
     cobbleGaia,
@@ -5524,6 +5626,7 @@ export const generateCombatTextures = (): Record<MapId, CombatEnvironmentTexture
     TOWN_CORNELIA: overworld,
     TOWN_PRAVOCA: overworld,
     TOWN_GAIA: overworld,
+    INTERIOR_CORNELIA_CASTLE: overworld,
     INTERIOR_CORNELIA_HOUSE: overworld,
     INTERIOR_CORNELIA_SHOP: overworld,
     INTERIOR_CORNELIA_TOOLSMITH: overworld,

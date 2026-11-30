@@ -366,11 +366,11 @@ export const dungeonAgua: DungeonArea = {
         y: 10,
         type: 'boss_agua',
         isMiniBoss: true,
-        stats: { hp: 850, maxHp: 850, mp: 120, maxMp: 120, sp: 0, maxSp: 100, batPwr: 38, def: 28, magDef: 34, mBlock: 24, vel: 13, vigor: 26, magPwr: 38, mov: 3, for: 26, int: 38 },
+        stats: { hp: 5100, maxHp: 5100, mp: 180, maxMp: 180, sp: 0, maxSp: 100, batPwr: 64, def: 38, magDef: 44, mBlock: 28, vel: 16, vigor: 40, magPwr: 56, mov: 3, for: 40, int: 56 },
         weapon: WEAPONS.cajado_anciao,
         emoji: '',
-        goldReward: 600,
-        expReward: 650
+        goldReward: 1500,
+        expReward: 1700
       }
     },
     {
@@ -411,11 +411,11 @@ export const dungeonAgua: DungeonArea = {
         y: 9,
         type: 'boss_agua',
         isBoss: true,
-        stats: { hp: 1400, maxHp: 1400, mp: 180, maxMp: 180, sp: 0, maxSp: 100, batPwr: 44, def: 32, magDef: 38, mBlock: 30, vel: 14, vigor: 28, magPwr: 42, mov: 3, for: 28, int: 42 },
+        stats: { hp: 7000, maxHp: 7000, mp: 260, maxMp: 260, sp: 0, maxSp: 100, batPwr: 74, def: 42, magDef: 48, mBlock: 32, vel: 17, vigor: 48, magPwr: 62, mov: 3, for: 48, int: 62 },
         weapon: WEAPONS.cajado_anciao,
         emoji: '',
-        goldReward: 800,
-        expReward: 900
+        goldReward: 2200,
+        expReward: 2500
       }
     }
   ]

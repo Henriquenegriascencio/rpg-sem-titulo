@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { soundFX, bgm } from '../utils/audio';
 import { SaveSlotModal } from './SaveSlotModal';
+import { useDeviceMode } from '../context/DeviceModeContext';
 
 interface TitleScreenProps {
   hasSave: boolean;
@@ -16,6 +17,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onLoadGame,
   onOpenOptions,
 }) => {
+  const { isMobile } = useDeviceMode();
   // Default selected index: 1 (New Game) or 0 (Load Game if save exists)
   const [selectedIndex, setSelectedIndex] = useState<number>(hasSave ? 0 : 1);
   const [isExtrasOpen, setIsExtrasOpen] = useState<boolean>(false);
@@ -97,7 +99,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         {/* Yoshitaka Amano Artwork Silhouette (Magitek Armor & Rider) */}
         <div className="relative flex items-center justify-center pointer-events-none mb-1">
           <svg
-            className="w-[380px] sm:w-[460px] md:w-[580px] lg:w-[660px] h-auto max-h-[260px] md:max-h-[300px] overflow-visible drop-shadow-[0_4px_16px_rgba(147,51,234,0.35)]"
+            className={`${isMobile ? 'w-[280px] sm:w-[380px] max-h-[30dvh]' : 'w-[380px] sm:w-[460px] md:w-[580px] lg:w-[660px] max-h-[260px] md:max-h-[300px]'} h-auto overflow-visible drop-shadow-[0_4px_16px_rgba(147,51,234,0.35)]`}
             viewBox="0 0 600 320"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
@@ -220,7 +222,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         {/* Menu Options (Carregar Jogo, Novo Jogo, Extras, Opcoes) */}
         <div 
           id="ff6_title_menu" 
-          className="mt-6 md:mt-8 flex flex-col items-start gap-1 md:gap-1.5 min-w-[240px] md:min-w-[280px]"
+          className={`${isMobile ? 'mt-3 gap-1.5 min-w-[220px]' : 'mt-6 md:mt-8 gap-1 md:gap-1.5 min-w-[240px] md:min-w-[280px]'} flex flex-col items-start`}
         >
           {menuItems.map((item, idx) => {
             const isSelected = selectedIndex === idx;
@@ -236,7 +238,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     setSelectedIndex(idx);
                   }
                 }}
-                className={`relative flex items-center gap-3 py-1 px-2 text-left cursor-pointer transition-colors group outline-none ${
+                className={`relative flex items-center gap-3 py-1.5 px-2 min-h-[44px] text-left cursor-pointer transition-colors group outline-none ${
                   isSelected ? 'scale-105' : 'opacity-85 hover:opacity-100'
                 }`}
               >
@@ -300,13 +302,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       {/* Bottom Copyright and Credit Texts (Accurate to the reference image) */}
-      <div className="w-full pb-5 pt-2 flex flex-col items-center justify-center text-center z-10 space-y-0.5">
+      <div className="w-full pb-4 sm:pb-5 pt-2 px-3 flex flex-col items-center justify-center text-center z-10 space-y-0.5">
         <div className="text-black font-serif text-xs md:text-sm tracking-widest font-semibold uppercase">
           By Bop
         </div>
         <div 
-          className="text-slate-700 font-serif text-[14px] tracking-wider uppercase font-medium"
-          style={{ fontSize: '14px' }}
+          className="text-slate-700 font-serif text-[10px] sm:text-xs md:text-[14px] tracking-wider uppercase font-medium"
+          style={isMobile ? undefined : { fontSize: '14px' }}
         >
         IMAGE ILLUSTRATION FROM YOSHITAKA AMANO, ALL RIGHTS AND ASSETS TO SQUARE ENIX
         </div>
@@ -317,7 +319,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         {isExtrasOpen && (
           <div
             id="ff6_extras_backdrop"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4 font-mono select-none"
+            className={`fixed inset-0 z-50 flex ${isMobile ? 'items-end justify-center p-0' : 'items-center justify-center p-4'} bg-black/85 backdrop-blur-sm font-mono select-none`}
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 soundFX.playCancel();
@@ -330,28 +332,28 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="relative w-full max-w-3xl rounded-lg border-[4px] border-slate-200 p-4 md:p-6 shadow-[inset_0_0_0_2px_#000,0_8px_25px_rgba(0,0,0,0.8)] uppercase font-black overflow-hidden flex flex-col gap-4 text-white"
+              className={`relative w-full max-w-3xl border-[4px] border-slate-200 p-4 md:p-6 shadow-[inset_0_0_0_2px_#000,0_8px_25px_rgba(0,0,0,0.8)] uppercase font-black overflow-hidden flex flex-col gap-4 text-white ${isMobile ? 'rounded-t-2xl max-h-[88dvh]' : 'rounded-lg'}`}
               style={{ background: 'linear-gradient(to bottom, #1e3a8a 0%, #000000 100%)' }}
             >
               {/* Header */}
-              <div className="flex items-center justify-between border-b-2 border-slate-500 pb-2">
+              <div className="flex items-center justify-between border-b-2 border-slate-500 pb-2 shrink-0">
                 <button
                   onClick={() => {
                     soundFX.playCancel();
                     setIsExtrasOpen(false);
                   }}
-                  className="text-yellow-400 hover:text-white text-xl md:text-2xl flex items-center gap-2 cursor-pointer transition-colors"
+                  className="text-yellow-400 hover:text-white text-base sm:text-xl md:text-2xl flex items-center gap-2 cursor-pointer transition-colors min-h-[44px]"
                 >
                   <span>←</span>
-                  <span>VOLTAR - ESC</span>
+                  <span>{isMobile ? 'VOLTAR' : 'VOLTAR - ESC'}</span>
                 </button>
-                <div className="text-xl md:text-2xl font-black tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,1)]">
+                <div className="text-base sm:text-xl md:text-2xl font-black tracking-widest text-white drop-shadow-[0_2px_2px_rgba(0,0,0,1)]">
                   EXTRAS E BESTIARIO
                 </div>
               </div>
 
               {/* Extras Content */}
-              <div className="flex flex-col gap-4 max-h-[65vh] overflow-y-auto custom-scrollbar pr-1">
+              <div className="flex flex-col gap-4 flex-1 min-h-0 max-h-[65dvh] overflow-y-auto custom-scrollbar pr-1">
                 {/* 1. Bestiario */}
                 <div className="rounded-lg border-[3px] border-slate-300 p-4 bg-black/60 shadow-[inset_0_0_0_1px_#000]">
                   <div className="text-yellow-400 text-lg md:text-xl mb-3 flex items-center gap-2 border-b border-slate-700 pb-1">
@@ -385,25 +387,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     <span>AS RELIQUIAS ELEMENTAIS ANTIGAS</span>
                   </div>
                   <p 
-                    className="text-slate-300 normal-case mb-2 font-normal"
-                    style={{ fontSize: '19px' }}
+                    className="text-slate-300 normal-case mb-2 font-normal text-sm sm:text-base md:text-lg"
+                    style={isMobile ? undefined : { fontSize: '19px' }}
                   >
                     Reuna os quatro cristais sagrados para enfraquecer a barreira magica que protege a camara do Dragao Anciao:
                   </p>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center">
-                    <div className="p-2 bg-red-950/60 rounded border border-red-700" style={{ fontSize: '14px' }}>FOGO<br/><span className="text-slate-400">Poder de Chamas</span></div>
-                    <div className="p-2 bg-blue-950/60 rounded border border-blue-700" style={{ fontSize: '14px' }}>AGUA<br/><span className="text-slate-400">Pureza dos Rios</span></div>
-                    <div className="p-2 bg-emerald-950/60 rounded border border-emerald-700" style={{ fontSize: '14px' }}>TERRA<br/><span className="text-slate-400">Forca da Rocha</span></div>
-                    <div className="p-2 bg-cyan-950/60 rounded border border-cyan-700" style={{ fontSize: '14px' }}>VENTO<br/><span className="text-slate-400">Furia dos Ceus</span></div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs sm:text-sm">
+                    <div className="p-2 bg-red-950/60 rounded border border-red-700">FOGO<br/><span className="text-slate-400">Poder de Chamas</span></div>
+                    <div className="p-2 bg-blue-950/60 rounded border border-blue-700">AGUA<br/><span className="text-slate-400">Pureza dos Rios</span></div>
+                    <div className="p-2 bg-emerald-950/60 rounded border border-emerald-700">TERRA<br/><span className="text-slate-400">Forca da Rocha</span></div>
+                    <div className="p-2 bg-cyan-950/60 rounded border border-cyan-700">VENTO<br/><span className="text-slate-400">Furia dos Ceus</span></div>
                   </div>
                 </div>
 
                 {/* 3. Creditos & Inspiracao */}
                 <div className="rounded-lg border-[3px] border-slate-300 p-4 bg-black/60 shadow-[inset_0_0_0_1px_#000]">
-                  <div className="text-yellow-400 mb-1" style={{ fontSize: '20px' }}> TRIBUTO E INSPIRACAO</div>
+                  <div className="text-yellow-400 mb-1 text-base sm:text-lg md:text-xl"> TRIBUTO E INSPIRACAO</div>
                   <p 
-                    className="text-slate-300 normal-case font-normal"
-                    style={{ fontSize: '25px', lineHeight: '15.5px' }}
+                    className="text-slate-300 normal-case font-normal text-sm sm:text-base leading-relaxed"
+                    style={isMobile ? undefined : { fontSize: '25px', lineHeight: '15.5px' }}
                   >
                     Tributo aos classicos JRPGs da era de ouro do Super Nintendo Entertainment System - 1994. Arte inspirada no lendario ilustrador Yoshitaka Amano e nas obras primas da Squaresoft.
                   </p>
@@ -411,15 +413,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </div>
 
               {/* Close button */}
-              <div className="pt-2 border-t border-slate-600 flex justify-end">
+              <div className="pt-2 border-t border-slate-600 flex justify-end shrink-0">
                 <button
                   onClick={() => {
                     soundFX.playCancel();
                     setIsExtrasOpen(false);
                   }}
-                  className="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white font-mono font-black text-sm md:text-base uppercase rounded border-2 border-slate-200 cursor-pointer transition-all active:scale-95"
+                  className="min-h-[44px] px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white font-mono font-black text-sm md:text-base uppercase rounded border-2 border-slate-200 cursor-pointer transition-all active:scale-95"
                 >
-                  FECHAR - ESC
+                  {isMobile ? 'FECHAR' : 'FECHAR - ESC'}
                 </button>
               </div>
             </motion.div>

@@ -104,28 +104,28 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onComplete }) => {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5 }}
-            className="w-[980px] max-w-[94%] bg-black border-2 sm:border-4 border-slate-600 rounded-lg p-6 sm:p-10 flex flex-col items-center text-center shadow-[0_0_40px_rgba(0,0,0,0.95)] cursor-pointer"
+            className="w-[980px] max-w-[94%] max-h-[90dvh] overflow-y-auto bg-black border-2 sm:border-4 border-slate-600 rounded-lg p-5 sm:p-10 flex flex-col items-center text-center shadow-[0_0_40px_rgba(0,0,0,0.95)] cursor-pointer"
           >
             {/* Warning Header */}
-            <div className="text-3xl sm:text-4xl md:text-5xl text-amber-400 font-black tracking-widest mb-6 sm:mb-8 uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+            <div className="text-2xl sm:text-4xl md:text-5xl text-amber-400 font-black tracking-widest mb-4 sm:mb-8 uppercase drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
               ATENCAO
             </div>
 
-            {/* Warning Body Lines with larger prominent typography */}
-            <div className="space-y-5 text-lg sm:text-xl md:text-2xl text-slate-100 font-semibold leading-relaxed text-left sm:text-center mb-8 px-2 sm:px-4">
+            {/* Warning Body Lines with responsive readable typography */}
+            <div className="space-y-4 sm:space-y-5 text-sm sm:text-xl md:text-2xl text-slate-100 font-semibold leading-relaxed text-left sm:text-center mb-6 sm:mb-8 px-1 sm:px-4">
               <p>
                 Isso apenas uma fangame totalmente ferrada e sem nenhuma intencao de obter lucro ou creditos com isso, contudo e proibido a circulacao de venda deste;
               </p>
               <p>
                 Franquia final fantasy e propriedade da Square Enix e as musicas e efeitos sonoros sao de propriedade dela;
               </p>
-              <p className="text-amber-300 font-bold text-xl sm:text-2xl md:text-3xl">
+              <p className="text-amber-300 font-bold text-lg sm:text-2xl md:text-3xl">
                 Nao me processem D:
               </p>
-              <p className="text-slate-300 text-[31px] leading-[17px] border-t border-slate-700/80 pt-4">
+              <p className="text-slate-300 text-sm sm:text-xl md:text-2xl leading-relaxed border-t border-slate-700/80 pt-4">
                 Esta fangame contem altas doses de conteudo lixo, o jogo nem e tao bonito, a historia e uma porcaria e cheio de cliche.
               </p>
-              <p className="text-amber-200/90 text-[31px] leading-[13px]">
+              <p className="text-amber-200/90 text-sm sm:text-xl md:text-2xl leading-relaxed">
                 Por favor, prossiga com gentileza.
               </p>
             </div>
@@ -143,9 +143,9 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onComplete }) => {
                 repeat: Infinity, 
                 ease: 'easeInOut' 
               }}
-              className="w-full sm:w-auto px-10 py-4 bg-slate-900 hover:bg-slate-800 border-2 border-amber-400 rounded-md text-amber-300 hover:text-amber-200 font-extrabold tracking-widest text-sm sm:text-base md:text-lg uppercase cursor-pointer shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+              className="w-full sm:w-auto min-h-[48px] px-6 sm:px-10 py-3 sm:py-4 bg-slate-900 hover:bg-slate-800 border-2 border-amber-400 rounded-md text-amber-300 hover:text-amber-200 font-extrabold tracking-widest text-xs sm:text-base md:text-lg uppercase cursor-pointer shadow-[0_0_20px_rgba(251,191,36,0.3)] shrink-0"
             >
-              PRESSIONE QUALQUER TECLA OU CLIQUE PARA CONTINUAR
+              TOQUE OU PRESSIONE QUALQUER TECLA PARA CONTINUAR
             </motion.button>
           </motion.div>
         )}

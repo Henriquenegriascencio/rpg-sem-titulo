@@ -1,4 +1,4 @@
-export type GameState = 'LOADING' | 'START_MENU' | 'CHARACTER_CREATION' | 'STORY_CRAWL' | 'FOREST_PROLOGUE' | 'EXPLORATION' | 'COMBAT' | 'SHOP' | 'GAME_OVER' | 'VICTORY' | 'ENCOUNTER_TRANSITION';
+export type GameState = 'LOADING' | 'DEVICE_SELECT' | 'START_MENU' | 'CHARACTER_CREATION' | 'STORY_CRAWL' | 'FOREST_PROLOGUE' | 'EXPLORATION' | 'COMBAT' | 'SHOP' | 'GAME_OVER' | 'VICTORY' | 'ENCOUNTER_TRANSITION';
 
 export type GamePhase = 
   | 'LOADING'
@@ -17,7 +17,7 @@ export type MapId =
   | 'OVERWORLD'
   | 'FOREST_PROLOGUE'
   | 'TOWN_CORNELIA' | 'TOWN_PRAVOCA' | 'TOWN_GAIA'
-  | 'INTERIOR_CORNELIA_HOUSE' | 'INTERIOR_CORNELIA_SHOP' | 'INTERIOR_CORNELIA_TOOLSMITH' | 'INTERIOR_CORNELIA_INN'
+  | 'INTERIOR_CORNELIA_CASTLE' | 'INTERIOR_CORNELIA_HOUSE' | 'INTERIOR_CORNELIA_SHOP' | 'INTERIOR_CORNELIA_TOOLSMITH' | 'INTERIOR_CORNELIA_INN'
   | 'INTERIOR_PRAVOCA_HOUSE' | 'INTERIOR_PRAVOCA_SHOP' | 'INTERIOR_PRAVOCA_TOOLSMITH' | 'INTERIOR_PRAVOCA_INN'
   | 'INTERIOR_GAIA_HOUSE' | 'INTERIOR_GAIA_SHOP' | 'INTERIOR_GAIA_TOOLSMITH' | 'INTERIOR_GAIA_INN'
   | 'DUNGEON_PRELUDIO_1' | 'DUNGEON_PRELUDIO_2' | 'DUNGEON_PRELUDIO_3'
@@ -149,10 +149,22 @@ export type CutsceneMessage = {
   speakerClass?: HeroClass;
 };
 
+export type CutsceneStep =
+  | { type: 'CAMERA_PAN'; targetX: number; targetY: number; durationMs: number }
+  | { type: 'CAMERA_RESET'; durationMs: number }
+  | { type: 'CAMERA_SHAKE'; intensity: number; durationMs: number }
+  | { type: 'MOVE_ACTOR'; actorId: 'player' | string; path: { x: number; y: number }[]; stepMs?: number; dir?: number }
+  | { type: 'FACE_ACTOR'; actorId: 'player' | string; dir: number }
+  | { type: 'EMOTE'; actorId: 'player' | string; emote: '!' | '?' | '...' | 'heart' | 'sweat'; durationMs: number }
+  | { type: 'WAIT'; durationMs: number }
+  | { type: 'SFX'; sfx: 'step' | 'door' | 'alert' | 'fanfare' | 'magic' | 'confirm' }
+  | { type: 'DIALOGUE'; speaker: string; text: string; avatar?: string; speakerClass?: HeroClass };
+
 export type Cutscene = {
   id: string;
   title?: string;
   messages: CutsceneMessage[];
+  steps?: CutsceneStep[];
   onComplete?: () => void;
 };
 

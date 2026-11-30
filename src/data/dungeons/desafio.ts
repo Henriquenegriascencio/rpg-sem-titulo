@@ -184,11 +184,11 @@ export const dungeonDesafio: DungeonArea = {
         y: 10,
         type: 'boss_desafio',
         isMiniBoss: true,
-        stats: { hp: 420, maxHp: 420, mp: 60, maxMp: 60, sp: 0, maxSp: 100, batPwr: 32, def: 14, magDef: 14, mBlock: 12, vel: 11, vigor: 24, magPwr: 16, mov: 3, for: 24, int: 16 },
+        stats: { hp: 1050, maxHp: 1050, mp: 80, maxMp: 80, sp: 0, maxSp: 100, batPwr: 40, def: 18, magDef: 18, mBlock: 14, vel: 13, vigor: 28, magPwr: 22, mov: 3, for: 28, int: 22 },
         weapon: WEAPONS.espada_aco,
         emoji: '',
-        goldReward: 300,
-        expReward: 340
+        goldReward: 450,
+        expReward: 500
       }
     },
     {
@@ -237,11 +237,11 @@ export const dungeonDesafio: DungeonArea = {
         y: 10,
         type: 'boss_desafio',
         isBoss: true,
-        stats: { hp: 650, maxHp: 650, mp: 100, maxMp: 100, sp: 0, maxSp: 100, batPwr: 36, def: 15, magDef: 16, mBlock: 12, vel: 12, vigor: 26, magPwr: 20, mov: 3, for: 26, int: 20 },
+        stats: { hp: 1650, maxHp: 1650, mp: 120, maxMp: 120, sp: 0, maxSp: 100, batPwr: 46, def: 22, magDef: 22, mBlock: 16, vel: 14, vigor: 32, magPwr: 28, mov: 3, for: 32, int: 28 },
         weapon: WEAPONS.espada_aco,
         emoji: '',
-        goldReward: 480,
-        expReward: 520
+        goldReward: 700,
+        expReward: 780
       }
     }
   ]

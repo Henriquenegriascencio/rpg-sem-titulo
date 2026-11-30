@@ -20,14 +20,17 @@ import { InnModal } from './components/InnModal';
 import { BoatModal, BoatPortId, Destination } from './components/BoatModal';
 import { ClerkMenuModal, ClerkEstablishmentType } from './components/ClerkMenuModal';
 import { LoadingScreen } from './components/LoadingScreen';
+import { DeviceSelectModal } from './components/DeviceSelectModal';
 import { MapTransitionOverlay, MAP_TITLES } from './components/MapTransitionOverlay';
+import { DeviceModeProvider, useDeviceMode } from './context/DeviceModeContext';
 import { TOWNS_CONFIG, TownNPC, getTownBuildingAt, getTownBuildingByDoorstep, getTownBuildingByInterior, getTownEntranceSpawn, getInteriorEntranceSpawn, getTownSafeSpawn } from './data/townData';
 import { soundFX, bgm } from './utils/audio';
 import { hasAnySave, hasSaveSlot, loadSlotData, saveGameToSlot, deleteSaveSlot, clearAllGameSaves } from './utils/saveSystem';
-import { applyEquipmentToHero, getDefaultHeroEquipment, STARTER_EQUIPMENT_CATALOG } from './utils/equipmentData';
+import { applyEquipmentToHero, getDefaultHeroEquipment, STARTER_EQUIPMENT_CATALOG, getMpGainPerLevel, getPromotionMpBonus } from './utils/equipmentData';
 import { adaptCutsceneDialogue, getCompanionRecruitMessage } from './utils/dialogueAdapter';
 
-export default function App() {
+function AppContent() {
+  const { deviceMode, suggestedMode, setDeviceMode } = useDeviceMode();
   const [gameState, setGameState] = useState<GameState>('LOADING');
   const stepsSinceEncounter = useRef(0);
   const [saveMessage, setSaveMessage] = useState('');
@@ -71,11 +74,14 @@ export default function App() {
   
   // Cutscene and Treasure Modal states
   const [activeCutscene, setActiveCutscene] = useState<Cutscene | null>(null);
+  const [cutsceneStepIndex, setCutsceneStepIndex] = useState<number>(0);
+  const [dialogPositionHint, setDialogPositionHint] = useState<'top' | 'bottom'>('bottom');
   const [treasureModal, setTreasureModal] = useState<{ title: string; message: string } | null>(null);
 
   // Map Transition State
   const [transitionInfo, setTransitionInfo] = useState<{ isVisible: boolean; label?: string; subtitle?: string }>({ isVisible: false });
   const isTransitioningRef = useRef(false);
+  const lastBridgeWarnRef = useRef<number>(0);
 
   // Town interaction states
   const [activeTownNpc, setActiveTownNpc] = useState<TownNPC | null>(null);
@@ -148,14 +154,14 @@ export default function App() {
     'Cavaleiro': { maxHp: 170, maxMp: 30, vigor: 30, magPwr: 10, def: 28, vel: 10, batPwr: 38, for: 30, int: 10, magDef: 16, mBlock: 10 },
     'Ladrao': { maxHp: 85, maxMp: 25, vigor: 16, magPwr: 10, def: 12, vel: 18, batPwr: 22, for: 16, int: 10, magDef: 14, mBlock: 16 },
     'Ninja': { maxHp: 115, maxMp: 45, vigor: 20, magPwr: 14, def: 16, vel: 20, batPwr: 28, for: 20, int: 14, magDef: 18, mBlock: 18 },
-    'Monge': { maxHp: 110, maxMp: 30, vigor: 25, magPwr: 8, def: 16, vel: 14, batPwr: 30, for: 25, int: 8, magDef: 12, mBlock: 12 },
-    'Mestre': { maxHp: 140, maxMp: 50, vigor: 29, magPwr: 12, def: 20, vel: 16, batPwr: 36, for: 29, int: 12, magDef: 16, mBlock: 14 },
-    'Mago Branco': { maxHp: 70, maxMp: 90, vigor: 8, magPwr: 26, def: 8, vel: 9, batPwr: 12, for: 8, int: 26, magDef: 24, mBlock: 22 },
-    'Mago Branco Superior': { maxHp: 100, maxMp: 110, vigor: 12, magPwr: 30, def: 12, vel: 11, batPwr: 18, for: 12, int: 30, magDef: 28, mBlock: 24 },
-    'Mago Negro': { maxHp: 60, maxMp: 110, vigor: 6, magPwr: 30, def: 6, vel: 10, batPwr: 10, for: 6, int: 30, magDef: 26, mBlock: 24 },
-    'Mago Negro Superior': { maxHp: 90, maxMp: 130, vigor: 10, magPwr: 34, def: 10, vel: 12, batPwr: 16, for: 10, int: 34, magDef: 30, mBlock: 26 },
-    'Mago Vermelho': { maxHp: 90, maxMp: 65, vigor: 18, magPwr: 20, def: 15, vel: 11, batPwr: 22, for: 18, int: 20, magDef: 18, mBlock: 16 },
-    'Mago Vermelho Superior': { maxHp: 120, maxMp: 85, vigor: 22, magPwr: 24, def: 19, vel: 13, batPwr: 28, for: 22, int: 24, magDef: 22, mBlock: 18 },
+    'Monge': { maxHp: 100, maxMp: 20, vigor: 20, magPwr: 8, def: 13, vel: 13, batPwr: 22, for: 20, int: 8, magDef: 10, mBlock: 10 },
+    'Mestre': { maxHp: 130, maxMp: 35, vigor: 24, magPwr: 12, def: 17, vel: 15, batPwr: 28, for: 24, int: 12, magDef: 14, mBlock: 12 },
+    'Mago Branco': { maxHp: 70, maxMp: 50, vigor: 8, magPwr: 26, def: 8, vel: 9, batPwr: 12, for: 8, int: 26, magDef: 24, mBlock: 22 },
+    'Mago Branco Superior': { maxHp: 100, maxMp: 60, vigor: 12, magPwr: 30, def: 12, vel: 11, batPwr: 18, for: 12, int: 30, magDef: 28, mBlock: 24 },
+    'Mago Negro': { maxHp: 60, maxMp: 60, vigor: 6, magPwr: 30, def: 6, vel: 10, batPwr: 10, for: 6, int: 30, magDef: 26, mBlock: 24 },
+    'Mago Negro Superior': { maxHp: 90, maxMp: 72, vigor: 10, magPwr: 34, def: 10, vel: 12, batPwr: 16, for: 10, int: 34, magDef: 30, mBlock: 26 },
+    'Mago Vermelho': { maxHp: 90, maxMp: 36, vigor: 18, magPwr: 20, def: 15, vel: 11, batPwr: 22, for: 18, int: 20, magDef: 18, mBlock: 16 },
+    'Mago Vermelho Superior': { maxHp: 120, maxMp: 47, vigor: 22, magPwr: 24, def: 19, vel: 13, batPwr: 28, for: 22, int: 24, magDef: 22, mBlock: 18 },
   };
 
   const migrateHeroToLatestVersion = (h: Hero, index: number = 0): Hero => {
@@ -181,8 +187,10 @@ export default function App() {
     const baseTemplate = BASE_CLASS_STARTER_STATS[h.heroClass] || BASE_CLASS_STARTER_STATS['Guerreiro'];
     const heroLevel = Math.max(1, h.level || 1);
     const levelsGained = heroLevel - 1;
+    const mpGainPerLvl = getMpGainPerLevel(h.heroClass);
+    const promoMpBonus = isPromoted ? getPromotionMpBonus(h.heroClass) : 0;
     const targetMaxHp = baseTemplate.maxHp + levelsGained * 30 + (isPromoted ? 80 : 0);
-    const targetMaxMp = baseTemplate.maxMp + levelsGained * 18 + (isPromoted ? 50 : 0);
+    const targetMaxMp = baseTemplate.maxMp + levelsGained * mpGainPerLvl + promoMpBonus;
 
     // Recalculo dos atributos base aumentando todos os atributos por nivel e classe promovida
     const newBaseStats = {
@@ -297,6 +305,15 @@ export default function App() {
         const loadedParty = ensurePartyNames(parsed.player?.party || []);
         const loadedItems = parsed.player?.inventory?.items || [];
         const loadedEquipment = parsed.player?.inventory?.equipment || [];
+        const rawFlags = { ...(parsed.player?.storyFlags || {}) };
+        if (rawFlags['cidadela_desafios_defeated'] || (parsed.player?.artifacts && parsed.player.artifacts.length > 0)) {
+          rawFlags['cornelia_arrival'] = true;
+          rawFlags['cornelia_castle_audience'] = true;
+          rawFlags['cornelia_king_victory'] = true;
+          rawFlags['cornelia_king_rewarded'] = true;
+          rawFlags['cornelia_bridge_unlocked'] = true;
+          rawFlags['map_unlocked'] = true;
+        }
 
         const loadedPlayer: Player = {
           ...parsed.player,
@@ -308,7 +325,7 @@ export default function App() {
             equipment: loadedEquipment
           },
           gold: parsed.player?.gold ?? 50,
-          storyFlags: parsed.player?.storyFlags || {},
+          storyFlags: rawFlags,
           artifacts: parsed.player?.artifacts || [],
           openedChests: parsed.player?.openedChests || []
         };
@@ -356,7 +373,7 @@ export default function App() {
 
   // Derived Global Game State Phase (GameContext tracking)
   const currentPhase: GamePhase = useMemo(() => {
-    if (gameState === 'LOADING') return 'LOADING';
+    if (gameState === 'LOADING' || gameState === 'DEVICE_SELECT') return 'LOADING';
     if (gameState === 'START_MENU') return 'TITLE_SCREEN';
     if (gameState === 'CHARACTER_CREATION') return 'CHARACTER_CREATION';
     if (gameState === 'STORY_CRAWL' || gameState === 'FOREST_PROLOGUE') return 'PROLOGUE';
@@ -520,10 +537,19 @@ export default function App() {
     if (cutsceneDef) {
       const partyToUse = player.reserveParty && player.reserveParty.length >= 4 ? player.reserveParty : player.party;
       const adaptedMessages = cutsceneDef.messages.map(m => adaptCutsceneDialogue(m.speaker, m.text, partyToUse));
+      const adaptedSteps = cutsceneDef.steps?.map(step => {
+        if (step.type === 'DIALOGUE') {
+          const adapted = adaptCutsceneDialogue(step.speaker, step.text, partyToUse);
+          return { ...step, speaker: adapted.speaker, text: adapted.text };
+        }
+        return step;
+      });
 
+      setCutsceneStepIndex(0);
       setActiveCutscene({
         ...cutsceneDef,
         messages: adaptedMessages,
+        steps: adaptedSteps,
         onComplete: () => {
           let updatedParty = player.party;
           const reserve = player.reserveParty || player.party;
@@ -542,10 +568,19 @@ export default function App() {
             }
           }
 
+          const extraStoryFlags: Record<string, boolean> = { [cutsceneId]: true };
+          if (cutsceneId === 'cornelia_king_victory') {
+            extraStoryFlags['cornelia_arrival'] = true;
+            extraStoryFlags['cornelia_castle_audience'] = true;
+            extraStoryFlags['cornelia_king_rewarded'] = true;
+            extraStoryFlags['cornelia_bridge_unlocked'] = true;
+            extraStoryFlags['map_unlocked'] = true;
+          }
+
           setPlayer(curr => ({
             ...curr,
             party: updatedParty,
-            storyFlags: { ...(curr.storyFlags || {}), [cutsceneId]: true }
+            storyFlags: { ...(curr.storyFlags || {}), ...extraStoryFlags }
           }));
           setActiveCutscene(null);
 
@@ -583,21 +618,120 @@ export default function App() {
                 forest_victory: true
               }
             }));
+          } else if (cutsceneId === 'cornelia_king_victory') {
+            soundFX.playLevelUp();
+            setTreasureModal({
+              title: 'PONTE REAL E MAPA OBTIDOS!',
+              message: 'O Rei ordenou abaixar a Ponte Real apos a Caverna do Preludio e entregou o Mapa Oficial de Eldoria! O minimapa translucido ficara visivel no canto da tela para se localizar rumo a Pravoca!'
+            });
           }
         }
       });
     }
   };
 
+  const handleCutsceneStepAdvance = (explicitNextIdx?: number) => {
+    if (!activeCutscene?.steps) return;
+    const nextIdx = typeof explicitNextIdx === 'number' ? explicitNextIdx : cutsceneStepIndex + 1;
+    if (nextIdx >= activeCutscene.steps.length) {
+      if (activeCutscene.onComplete) {
+        activeCutscene.onComplete();
+      } else {
+        setActiveCutscene(null);
+      }
+      return;
+    }
+    setCutsceneStepIndex(nextIdx);
+  };
+
+  const handleCutsceneActorPosition = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    setPlayer(curr => (curr.x === x && curr.y === y ? curr : { ...curr, x, y }));
+  };
+
+  const handleSkipChoreographed = () => {
+    if (!activeCutscene) return;
+    if (activeCutscene.steps) {
+      const playerMoveSteps = activeCutscene.steps.filter(
+        (s): s is Extract<typeof s, { type: 'MOVE_ACTOR' }> => s.type === 'MOVE_ACTOR' && s.actorId === 'player'
+      );
+      if (playerMoveSteps.length > 0) {
+        const lastPlayerStep = playerMoveSteps[playerMoveSteps.length - 1] as any;
+        const lastPt = Array.isArray(lastPlayerStep.path) && lastPlayerStep.path.length > 0
+          ? lastPlayerStep.path[lastPlayerStep.path.length - 1]
+          : null;
+        const finalX = lastPt?.x ?? lastPlayerStep.toX;
+        const finalY = lastPt?.y ?? lastPlayerStep.toY;
+        if (Number.isFinite(finalX) && Number.isFinite(finalY)) {
+          setPlayer(curr => ({ ...curr, x: finalX, y: finalY }));
+        }
+      }
+    }
+    if (activeCutscene.onComplete) {
+      activeCutscene.onComplete();
+    } else {
+      setActiveCutscene(null);
+    }
+  };
+
+  const handleBlockedBridge = () => {
+    const now = performance.now();
+    if (now - lastBridgeWarnRef.current < 900) return;
+    lastBridgeWarnRef.current = now;
+    if (treasureModal || activeCutscene) return;
+    soundFX.playCancel();
+    if (player.storyFlags?.['boss_preludio_defeated']) {
+      setTreasureModal({
+        title: 'PONTE REAL LEVANTADA',
+        message: 'Voce derrotou a Gargula do Preludio, mas o Rei de Cornelia ainda nao ordenou abaixar a Ponte Real! Volte ao Castelo de Cornelia e fale com o Rei para liberar a ponte e ganhar seu mapa!'
+      });
+    } else {
+      setTreasureModal({
+        title: 'PONTE REAL LEVANTADA',
+        message: 'A Ponte Real apos a Caverna do Preludio esta erguida por ordem do Rei de Cornelia! Visite o Castelo de Cornelia ao oeste ou derrote a Gargula do Preludio antes de tentar atravessar!'
+      });
+    }
+  };
+
+  const handleCastleNpcInteract = (npc: TownNPC) => {
+    if (npc.id === 'cornelia_king') {
+      if (player.storyFlags?.['boss_preludio_defeated'] && !player.storyFlags?.['cornelia_king_rewarded']) {
+        triggerCutscene('cornelia_king_victory');
+        return;
+      }
+      if (!player.storyFlags?.['cornelia_castle_audience']) {
+        triggerCutscene('cornelia_castle_audience');
+        return;
+      }
+      if (player.storyFlags?.['cornelia_bridge_unlocked']) {
+        setActiveTownNpc({
+          ...npc,
+          dialogue: [
+            'A Ponte Real de Cornelia apos a Caverna do Preludio esta aberta e o Mapa Oficial de Eldoria ja e de voces!',
+            'Sigam para o leste rumo ao porto de Pravoca, bravos salvadores! Que discurso inspirador o meu, nao acham?'
+          ]
+        });
+        return;
+      }
+    }
+    setActiveTownNpc(npc);
+  };
+
   useEffect(() => {
-    if (gameState === 'EXPLORATION') {
+    if (gameState === 'EXPLORATION' && !transitionInfo.isVisible && !activeCutscene && !treasureModal) {
       if (mapId === 'FOREST_PROLOGUE' && !player.storyFlags?.['forest_intro']) {
         triggerCutscene('forest_intro');
       } else if (mapId === 'OVERWORLD' && !player.storyFlags?.['intro_world']) {
         triggerCutscene('intro_world');
+      } else if (mapId === 'TOWN_CORNELIA' && !player.storyFlags?.['cornelia_arrival']) {
+        triggerCutscene('cornelia_arrival');
+      } else if (mapId === 'INTERIOR_CORNELIA_CASTLE' && player.storyFlags?.['boss_preludio_defeated'] && !player.storyFlags?.['cornelia_king_rewarded']) {
+        triggerCutscene('cornelia_king_victory');
+      } else if (mapId === 'INTERIOR_CORNELIA_CASTLE' && !player.storyFlags?.['cornelia_castle_audience'] && !player.storyFlags?.['boss_preludio_defeated']) {
+        triggerCutscene('cornelia_castle_audience');
       }
     }
-  }, [gameState, mapId, player.storyFlags]);
+  }, [gameState, mapId, player.storyFlags, transitionInfo.isVisible, activeCutscene, treasureModal]);
 
   // Spawn logic based on map
   const spawnForMap = (mId: MapId, playerOverride?: Player) => {
@@ -740,6 +874,19 @@ export default function App() {
     }, 280);
   };
 
+  const runFadeTransition = (callback: () => void, label?: string, subtitle?: string) => {
+    if (isTransitioningRef.current) return;
+    isTransitioningRef.current = true;
+    setTransitionInfo({ isVisible: true, label, subtitle });
+    setTimeout(() => {
+      callback();
+      setTimeout(() => {
+        setTransitionInfo({ isVisible: false });
+        isTransitioningRef.current = false;
+      }, 350);
+    }, 280);
+  };
+
   const getSafeOverworldReturn = (pos: { x: number; y: number }): { x: number; y: number } => {
     const owMap = MAPS.OVERWORLD;
     if (!owMap || owMap.length === 0) return pos;
@@ -819,6 +966,10 @@ export default function App() {
           || (mapId.startsWith('TOWN_') && cfg.npcs.find(n => Math.abs(n.x - targetX) <= 1 && Math.abs(n.y - targetY) <= 1 && tile === 'N'));
         if (matched) {
           soundFX.playSelect();
+          if (mapId === 'INTERIOR_CORNELIA_CASTLE') {
+            handleCastleNpcInteract(matched);
+            return;
+          }
           if (mapId.startsWith('INTERIOR_')) {
             const estType: ClerkEstablishmentType = mapId.includes('_SHOP')
               ? 'SHOP'
@@ -864,7 +1015,7 @@ export default function App() {
       // Interior Counter / Desk / Beds / Bookshelves / Hearth / Exit
       if (mapId.startsWith('INTERIOR_')) {
         const shopkeeper = cfg?.npcs[0];
-        const isFacingClerkDesk = shopkeeper && (
+        const isFacingClerkDesk = mapId !== 'INTERIOR_CORNELIA_CASTLE' && shopkeeper && (
           (targetX === shopkeeper.x && targetY === shopkeeper.y) ||
           (tile === 'T' && Math.abs(targetX - shopkeeper.x) <= 3 && Math.abs(targetY - shopkeeper.y) <= 2)
         );
@@ -933,6 +1084,13 @@ export default function App() {
             setTreasureModal({
               title: 'MESA DE ESTUDOS',
               message: 'Mapas antigos e anotacoes de viagem espalhados sobre a mesa.'
+            });
+            return;
+          }
+          if (mapId.includes('_CASTLE')) {
+            setTreasureModal({
+              title: 'REGISTROS DO REINO',
+              message: 'Decretos reais genericos sobre pontes travadas, gargulas inconvenientes e mapas guardados a sete chaves.'
             });
             return;
           }
@@ -1078,6 +1236,37 @@ export default function App() {
       });
       return;
     }
+
+    // 5. Overworld Ship Landings & Sea Piers (prevents stranding on closed Chaos Island)
+    if (mapId === 'OVERWORLD') {
+      if (player.x >= 18 && player.x <= 19 && player.y >= 13 && player.y <= 15 && facingDir === 3) {
+        soundFX.playSelect();
+        setBoatModal({
+          isOpen: true,
+          currentPort: 'CAIS_CHAOS',
+          captainName: 'Navio Ancestral'
+        });
+        return;
+      }
+      if (player.x >= 31 && player.x <= 34 && player.y >= 13 && player.y <= 16 && tile === '~') {
+        soundFX.playSelect();
+        setBoatModal({
+          isOpen: true,
+          currentPort: 'CAIS_CONTINENTE',
+          captainName: 'Navio Ancestral'
+        });
+        return;
+      }
+      if (player.x >= 143 && player.x <= 148 && player.y >= 106 && player.y <= 111 && tile === '~') {
+        soundFX.playSelect();
+        setBoatModal({
+          isOpen: true,
+          currentPort: 'CAIS_VULCAO',
+          captainName: 'Navio Ancestral'
+        });
+        return;
+      }
+    }
   };
 
   const handleMove = (dx: number, dy: number) => {
@@ -1173,6 +1362,30 @@ export default function App() {
       const enemyOnTile = enemies.find(e => e.x === newX && e.y === newY);
       if (enemyOnTile) {
         soundFX.playCancel();
+        return prev;
+      }
+
+      // Gate Ponte Real de Cornelia (x:84..88, y:77..78) until King lowers it after Gargula do Preludio defeat
+      if (
+        mapId === 'OVERWORLD' &&
+        tile === 'B' &&
+        newX >= 84 &&
+        newX <= 88 &&
+        (newY === 77 || newY === 78) &&
+        !prev.storyFlags?.['cornelia_bridge_unlocked']
+      ) {
+        soundFX.playCancel();
+        if (prev.storyFlags?.['boss_preludio_defeated']) {
+          setTreasureModal({
+            title: 'PONTE REAL LEVANTADA',
+            message: 'Voce derrotou a Gargula do Preludio, mas o Rei de Cornelia ainda nao ordenou abaixar a Ponte Real! Volte ao Castelo de Cornelia e fale com o Rei para liberar a ponte e ganhar seu mapa!'
+          });
+        } else {
+          setTreasureModal({
+            title: 'PONTE REAL LEVANTADA',
+            message: 'A Ponte Real apos a Caverna do Preludio esta erguida por ordem do Rei de Cornelia! Visite o Castelo de Cornelia ao oeste ou derrote a Gargula do Preludio antes de tentar atravessar!'
+          });
+        }
         return prev;
       }
 
@@ -1402,8 +1615,8 @@ export default function App() {
            });
         } else if (defeatedBoss.id === 'boss_preludio') {
            setTreasureModal({
-              title: 'SELO DE COBRE OBTIDO!',
-              message: 'Voce derrotou a Gargula do Preludio e obteve o Selo de Cobre! A Guarda Real na Ponte de Cornelia agora permitira sua passagem para Pravoca!'
+              title: 'GARGULA DO PRELUDIO DERROTADA!',
+              message: 'Voce derrotou a Gargula do Preludio! Retorne agora ao Castelo de Cornelia e fale com o Rei para que ele abaixe a Ponte Real e entregue o Mapa de Eldoria!'
            });
         } else if (defeatedBoss.id === 'boss_desafio') {
            soundFX.playSave();
@@ -1548,7 +1761,7 @@ export default function App() {
               else if (currentClass === 'Alquimista') newClass = 'Mago Vermelho Superior';
 
               const bonusMaxHp = 80;
-              const bonusMaxMp = 50;
+              const bonusMaxMp = getPromotionMpBonus(newClass);
               const bonusFor = 8;
               const bonusVigor = 8;
               const bonusInt = 8;
@@ -1638,9 +1851,10 @@ export default function App() {
               newLevel++;
               leveledUpCount++;
               anyLeveledUp = true;
-              // Stat growth on base stats (aumento consistente em todos os atributos e defesas)
+              // Stat growth on base stats (aumento consistente com MP reduzido para magos)
+              const mpGain = getMpGainPerLevel(hero.heroClass);
               newBaseStats.maxHp = (newBaseStats.maxHp || 100) + 30;
-              newBaseStats.maxMp = (newBaseStats.maxMp || 30) + 18;
+              newBaseStats.maxMp = (newBaseStats.maxMp || 30) + mpGain;
               newBaseStats.for = (newBaseStats.for || 16) + 3;
               newBaseStats.vigor = (newBaseStats.vigor || 16) + 3;
               newBaseStats.int = (newBaseStats.int || 12) + 3;
@@ -2207,12 +2421,36 @@ export default function App() {
   return (
     <GameStateProvider phase={currentPhase} subPhase={currentSubPhase} canMove={canMove} onSetPhase={handleSetPhase}>
       <div className="absolute inset-0 bg-black flex items-center justify-center overflow-hidden font-sans text-slate-200">
-        <div className="relative bg-slate-950 overflow-hidden" style={{ width: 1280, height: 720, transform: `scale(${scale})`, transformOrigin: 'center' }}>
+        <div
+          className={
+            deviceMode === 'mobile'
+              ? 'relative w-[100dvw] h-[100dvh] bg-slate-950 overflow-hidden touch-none-select'
+              : 'relative bg-slate-950 overflow-hidden'
+          }
+          style={
+            deviceMode === 'mobile'
+              ? undefined
+              : { width: 1280, height: 720, transform: `scale(${scale})`, transformOrigin: 'center' }
+          }
+        >
       <AnimatePresence mode="wait">
       
       {gameState === 'LOADING' && (
         <motion.div key="loading" initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4 }} className="absolute inset-0">
-          <LoadingScreen onComplete={() => setGameState('START_MENU')} />
+          <LoadingScreen onComplete={() => setGameState('DEVICE_SELECT')} />
+        </motion.div>
+      )}
+
+      {gameState === 'DEVICE_SELECT' && (
+        <motion.div key="device_select" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="absolute inset-0">
+          <DeviceSelectModal
+            suggestedMode={suggestedMode}
+            initialMode={deviceMode}
+            onConfirm={(mode) => {
+              setDeviceMode(mode);
+              setGameState('START_MENU');
+            }}
+          />
         </motion.div>
       )}
 
@@ -2247,7 +2485,7 @@ export default function App() {
           <PrologueIntro
             party={player.reserveParty || player.party}
             onComplete={() => {
-              setGameState('EXPLORATION');
+              runFadeTransition(() => setGameState('EXPLORATION'), 'FLORESTA DO PRELUDIO', 'CAPITULO I');
             }}
           />
         </motion.div>
@@ -2272,7 +2510,7 @@ export default function App() {
           }
           className="absolute inset-0 flex items-center justify-center overflow-hidden origin-center"
         >
-         {saveMessage && !activeCutscene && <div className="absolute top-10 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black font-black uppercase px-6 py-3 rounded-full shadow-[0_0_20px_rgba(234,179,8,0.8)] z-50 animate-bounce">{saveMessage}</div>}
+         {saveMessage && !activeCutscene && <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-yellow-400 text-black font-black uppercase px-5 py-2.5 rounded-lg border-2 border-white shadow-[0_0_20px_rgba(234,179,8,0.8)] z-50 text-xs sm:text-sm tracking-wider">{saveMessage}</div>}
          <Exploration 
            mapId={mapId}
            player={player} 
@@ -2292,6 +2530,10 @@ export default function App() {
              }
              if (npc.id === 'forest_companion_3') {
                triggerCutscene('forest_companion_3');
+               return;
+             }
+             if (mapId === 'INTERIOR_CORNELIA_CASTLE') {
+               handleCastleNpcInteract(npc);
                return;
              }
              if (mapId.startsWith('INTERIOR_')) {
@@ -2319,9 +2561,16 @@ export default function App() {
              setActiveTownNpc(npc);
            }}
            onEquipWeapon={handleEquipWeapon}
+           onBlockedBridge={handleBlockedBridge}
            isMenuOpen={isMenuOpen || !!activeTownNpc || isToolsmithOpen || isInnOpen || !!treasureModal || !!boatModal || !!clerkModal}
            onToggleMenu={() => setIsMenuOpen(prev => !prev)}
            isCutsceneActive={!!activeCutscene || !!activeTownNpc || !!treasureModal || isToolsmithOpen || isInnOpen || !!boatModal || !!clerkModal || transitionInfo.isVisible || gameState === 'ENCOUNTER_TRANSITION'}
+           activeCutscene={activeCutscene}
+           cutsceneStepIndex={cutsceneStepIndex}
+           onCutsceneStepAdvance={handleCutsceneStepAdvance}
+           onCutsceneActorPosition={handleCutsceneActorPosition}
+           activeTownNpcPosition={activeTownNpc ? { x: activeTownNpc.x, y: activeTownNpc.y } : null}
+           onDialogPositionHint={setDialogPositionHint}
          />
          {isMenuOpen && (
            <WorldMenu 
@@ -2474,18 +2723,32 @@ export default function App() {
       </AnimatePresence>
 
       {/* In-Game Cutscene Dialog Overlay */}
-      {activeCutscene && (
-        <CutsceneDialog 
-          cutscene={activeCutscene} 
-          onClose={() => {
-            if (activeCutscene.onComplete) {
-              activeCutscene.onComplete();
-            } else {
-              setActiveCutscene(null);
-            }
-          }} 
-        />
-      )}
+      {activeCutscene && (() => {
+        const currentStep = activeCutscene.steps?.[cutsceneStepIndex];
+        const activeStepMessage = currentStep && currentStep.type === 'DIALOGUE'
+          ? { speaker: currentStep.speaker, text: currentStep.text }
+          : undefined;
+        const stepCounterLabel = activeCutscene.steps
+          ? `${cutsceneStepIndex + 1} de ${activeCutscene.steps.length}`
+          : undefined;
+        return (
+          <CutsceneDialog 
+            cutscene={activeCutscene}
+            activeStepMessage={activeStepMessage}
+            onAdvanceStep={activeCutscene.steps ? handleCutsceneStepAdvance : undefined}
+            onSkipChoreographed={activeCutscene.steps ? handleSkipChoreographed : undefined}
+            stepCounterLabel={stepCounterLabel}
+            preferredPosition={dialogPositionHint}
+            onClose={() => {
+              if (activeCutscene.onComplete) {
+                activeCutscene.onComplete();
+              } else {
+                setActiveCutscene(null);
+              }
+            }} 
+          />
+        );
+      })()}
 
       {/* Treasure Chest Loot Modal Overlay */}
       {treasureModal && (
@@ -2500,6 +2763,7 @@ export default function App() {
       {activeTownNpc && (
         <TownDialogModal
           npc={activeTownNpc}
+          preferredPosition={dialogPositionHint}
           onOpenBoat={
             activeTownNpc.id === 'pravoca_captain'
               ? () => {
@@ -2573,8 +2837,22 @@ export default function App() {
           onClose={() => setClerkModal(null)}
         />
       )}
+      {/* Smooth Black Fade Transition Overlay for Doors, Stairs, Gates, and Scenes */}
+      <MapTransitionOverlay
+        isVisible={transitionInfo.isVisible}
+        label={transitionInfo.label}
+        subtitle={transitionInfo.subtitle}
+      />
         </div>
       </div>
     </GameStateProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <DeviceModeProvider>
+      <AppContent />
+    </DeviceModeProvider>
   );
 }

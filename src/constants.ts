@@ -42,7 +42,7 @@ export const WORLD_LANDMARKS: WorldLandmark[] = [
   { name: 'MONTE GULG', x: 138, y: 98, description: 'Vulcao ardente do Cristal de Fogo' },
   { name: 'SANTUARIO SUBMERSO', x: 144, y: 46, description: 'Templo no oceano do Cristal de Agua' },
   { name: 'TORRE DA MIRAGEM', x: 52, y: 22, description: 'Pinaculo celestial do Cristal de Ar' },
-  { name: 'CAIS DE CHAOS', x: 32, y: 14, description: 'Ancoradouro e via ancestral para a Ilha de Chaos' },
+  { name: 'CAIS DE CHAOS', x: 18, y: 14, description: 'Ancoradouro ancestral da Ilha do Templo do Caos' },
   { name: 'TEMPLO DO CAOS', x: 16, y: 14, description: 'Ilha proibida e Masmorra Final' },
   { name: 'CAIS DO VULCAO', x: 146, y: 108, description: 'Ancoradouro da costa sul de Monte Gulg' },
 ];
@@ -748,11 +748,11 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_preludio: {
     name: 'Gargula do Preludio',
     emoji: '',
-    stats: { hp: 420, maxHp: 420, mp: 80, maxMp: 80, sp: 0, maxSp: 100, batPwr: 30, def: 12, magDef: 12, mBlock: 10, vel: 11, vigor: 20, magPwr: 14, mov: 3, for: 20, int: 14 },
+    stats: { hp: 700, maxHp: 700, mp: 80, maxMp: 80, sp: 0, maxSp: 100, batPwr: 34, def: 15, magDef: 14, mBlock: 12, vel: 12, vigor: 24, magPwr: 18, mov: 3, for: 24, int: 18 },
     weapon: WEAPONS.espada_aco,
-    gold: 320,
-    baseGold: 320,
-    baseExp: 360,
+    gold: 400,
+    baseGold: 400,
+    baseExp: 450,
     drops: [
       { itemId: 'hi_pocao', name: 'Hi-Pocao', chance: 1.0 },
       { itemId: 'eter', name: 'Eter', chance: 0.8 },
@@ -761,11 +761,11 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_desafio: {
     name: 'Cavaleiro Sombrio Ancestral',
     emoji: '',
-    stats: { hp: 650, maxHp: 650, mp: 100, maxMp: 100, sp: 0, maxSp: 100, batPwr: 36, def: 15, magDef: 16, mBlock: 12, vel: 12, vigor: 26, magPwr: 20, mov: 3, for: 26, int: 20 },
+    stats: { hp: 1650, maxHp: 1650, mp: 120, maxMp: 120, sp: 0, maxSp: 100, batPwr: 46, def: 22, magDef: 22, mBlock: 16, vel: 14, vigor: 32, magPwr: 28, mov: 3, for: 32, int: 28 },
     weapon: WEAPONS.espada_aco,
-    gold: 480,
-    baseGold: 480,
-    baseExp: 520,
+    gold: 700,
+    baseGold: 700,
+    baseExp: 780,
     drops: [
       { itemId: 'super_pocao', name: 'Super Pocao', chance: 1.0 },
       { itemId: 'elixir', name: 'Elixir', chance: 0.6 },
@@ -774,11 +774,11 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_terra: {
     name: 'Lich da Terra',
     emoji: '',
-    stats: { hp: 850, maxHp: 850, mp: 150, maxMp: 150, sp: 0, maxSp: 100, batPwr: 34, def: 16, magDef: 24, mBlock: 20, vel: 13, vigor: 24, magPwr: 34, mov: 3, for: 24, int: 34 },
+    stats: { hp: 3200, maxHp: 3200, mp: 180, maxMp: 180, sp: 0, maxSp: 100, batPwr: 54, def: 30, magDef: 40, mBlock: 28, vel: 15, vigor: 34, magPwr: 48, mov: 3, for: 34, int: 48 },
     weapon: WEAPONS.cajado_anciao,
-    gold: 600,
-    baseGold: 600,
-    baseExp: 650,
+    gold: 1100,
+    baseGold: 1100,
+    baseExp: 1250,
     drops: [
       { itemId: 'elixir', name: 'Elixir', chance: 1.0 },
       { itemId: 'eter', name: 'Eter', chance: 1.0 },
@@ -787,11 +787,11 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_fogo: {
     name: 'Marilith de Fogo',
     emoji: '',
-    stats: { hp: 1100, maxHp: 1100, mp: 160, maxMp: 160, sp: 0, maxSp: 100, batPwr: 44, def: 18, magDef: 22, mBlock: 16, vel: 16, vigor: 34, magPwr: 32, mov: 3, for: 34, int: 32 },
+    stats: { hp: 5200, maxHp: 5200, mp: 220, maxMp: 220, sp: 0, maxSp: 100, batPwr: 70, def: 38, magDef: 36, mBlock: 24, vel: 18, vigor: 52, magPwr: 52, mov: 3, for: 52, int: 52 },
     weapon: WEAPONS.espada_flamejante,
-    gold: 800,
-    baseGold: 800,
-    baseExp: 850,
+    gold: 1600,
+    baseGold: 1600,
+    baseExp: 1800,
     drops: [
       { itemId: 'elixir', name: 'Elixir', chance: 1.0 },
       { itemId: 'super_pocao', name: 'Super Pocao', chance: 1.0 },
@@ -800,24 +800,24 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_agua: {
     name: 'Kraken das Profundezas',
     emoji: '',
-    stats: { hp: 1250, maxHp: 1250, mp: 180, maxMp: 180, sp: 0, maxSp: 100, batPwr: 42, def: 18, magDef: 26, mBlock: 22, vel: 14, vigor: 26, magPwr: 36, mov: 3, for: 26, int: 36 },
+    stats: { hp: 7000, maxHp: 7000, mp: 260, maxMp: 260, sp: 0, maxSp: 100, batPwr: 74, def: 42, magDef: 48, mBlock: 32, vel: 17, vigor: 48, magPwr: 62, mov: 3, for: 48, int: 62 },
     weapon: WEAPONS.tridente_sagrado,
-    gold: 800,
-    baseGold: 800,
-    baseExp: 900,
+    gold: 2200,
+    baseGold: 2200,
+    baseExp: 2500,
     drops: [
       { itemId: 'elixir', name: 'Elixir', chance: 1.0 },
       { itemId: 'super_pocao', name: 'Super Pocao', chance: 1.0 },
     ]
   },
   boss_ar: {
-    name: 'Tiamat - Dragao das Tempestades',
+    name: 'Tiamat - O Dragao das Tempestades',
     emoji: '',
-    stats: { hp: 1450, maxHp: 1450, mp: 200, maxMp: 200, sp: 0, maxSp: 100, batPwr: 48, def: 20, magDef: 28, mBlock: 24, vel: 16, vigor: 30, magPwr: 42, mov: 3, for: 30, int: 42 },
-    weapon: WEAPONS.arco_celestial,
-    gold: 950,
-    baseGold: 950,
-    baseExp: 1150,
+    stats: { hp: 8800, maxHp: 8800, mp: 300, maxMp: 300, sp: 0, maxSp: 100, batPwr: 86, def: 48, magDef: 54, mBlock: 34, vel: 21, vigor: 54, magPwr: 74, mov: 3, for: 54, int: 74 },
+    weapon: WEAPONS.espada_flamejante,
+    gold: 3000,
+    baseGold: 3000,
+    baseExp: 3400,
     drops: [
       { itemId: 'elixir', name: 'Elixir', chance: 1.0 },
       { itemId: 'nectar_estrelas', name: 'Nectar das Estrelas', chance: 0.6 },
@@ -826,11 +826,11 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_final: {
     name: 'Chaos - O Deus da Destruicao',
     emoji: '',
-    stats: { hp: 2800, maxHp: 2800, mp: 400, maxMp: 400, sp: 0, maxSp: 100, batPwr: 56, def: 22, magDef: 32, mBlock: 26, vel: 18, vigor: 36, magPwr: 48, mov: 3, for: 36, int: 48 },
+    stats: { hp: 11500, maxHp: 11500, mp: 500, maxMp: 500, sp: 0, maxSp: 100, batPwr: 105, def: 56, magDef: 64, mBlock: 36, vel: 24, vigor: 68, magPwr: 90, mov: 3, for: 68, int: 90 },
     weapon: WEAPONS.masamune,
-    gold: 5000,
-    baseGold: 5000,
-    baseExp: 5000,
+    gold: 7500,
+    baseGold: 7500,
+    baseExp: 8500,
     drops: [
       { itemId: 'elixir', name: 'Elixir', chance: 1.0 },
       { itemId: 'nectar_estrelas', name: 'Nectar das Estrelas', chance: 1.0 },
@@ -839,11 +839,11 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
   boss_chaos: {
     name: 'Chaos Supremo',
     emoji: '',
-    stats: { hp: 2800, maxHp: 2800, mp: 400, maxMp: 400, sp: 0, maxSp: 100, batPwr: 56, def: 22, magDef: 32, mBlock: 26, vel: 18, vigor: 36, magPwr: 48, mov: 3, for: 36, int: 48 },
+    stats: { hp: 11500, maxHp: 11500, mp: 500, maxMp: 500, sp: 0, maxSp: 100, batPwr: 105, def: 56, magDef: 64, mBlock: 36, vel: 24, vigor: 68, magPwr: 90, mov: 3, for: 68, int: 90 },
     weapon: WEAPONS.masamune,
-    gold: 5000,
-    baseGold: 5000,
-    baseExp: 5000,
+    gold: 7500,
+    baseGold: 7500,
+    baseExp: 8500,
     drops: [
       { itemId: 'elixir', name: 'Elixir', chance: 1.0 },
       { itemId: 'nectar_estrelas', name: 'Nectar das Estrelas', chance: 1.0 },
@@ -1271,8 +1271,8 @@ export const CHESTS_DATA: Record<string, { type: 'item' | 'weapon' | 'gold'; ite
   'OVERWORLD_32_44': { type: 'gold', gold: 350, name: '350 Moedas do Oasis Perdido' }
 };
 
-// Sistema de Cutscenes com dialogos sarcasticos e quebra de quarta parede (SEM ACENTOS E SEM CARACTERES ESPECIAIS)
-export const CUTSCENES_DATA: Record<string, { id: string; title: string; messages: { speaker: string; text: string }[] }> = {
+// Sistema de Cutscenes com dialogos sarcasticos, quebra de quarta parede e coreografia de camera/atores (SEM ACENTOS E SEM CARACTERES ESPECIAIS)
+export const CUTSCENES_DATA: Record<string, import('./types').Cutscene> = {
   'forest_intro': {
     id: 'forest_intro',
     title: 'DESPERTAR NA FLORESTA',
@@ -1280,6 +1280,23 @@ export const CUTSCENES_DATA: Record<string, { id: string; title: string; message
       { speaker: 'Caelen Guardiao', text: 'Ai, minha espinha... Despencamos de cinco mil metros de altitude e meu unico ferimento foi acordar deitado na grama pixelada. Fisica de videogame e mesmo uma maravilha.' },
       { speaker: 'Caelen Guardiao', text: 'E claro, como manda a cartilha do RPG preguicoso, fomos jogados separados no mapa pra eu ter que fazer papel de entregador e buscar todo mundo a pe.' },
       { speaker: 'Caelen Guardiao', text: 'Vou revirar esse mato. Com certeza meus companheiros estao plantados feito estatuas a poucos passos de distancia esperando eu chegar perto pra ativarem o script de fala.' }
+    ],
+    steps: [
+      { type: 'CAMERA_SHAKE', intensity: 4, durationMs: 320 },
+      { type: 'WAIT', durationMs: 260 },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 650 },
+      { type: 'FACE_ACTOR', actorId: 'player', dir: 2 },
+      { type: 'WAIT', durationMs: 180 },
+      { type: 'FACE_ACTOR', actorId: 'player', dir: 3 },
+      { type: 'WAIT', durationMs: 180 },
+      { type: 'FACE_ACTOR', actorId: 'player', dir: 1 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Ai, minha espinha... Despencamos de cinco mil metros de altitude e meu unico ferimento foi acordar deitado na grama pixelada. Fisica de videogame e mesmo uma maravilha.' },
+      { type: 'CAMERA_PAN', targetX: 11, targetY: 14, durationMs: 850 },
+      { type: 'WAIT', durationMs: 220 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'E claro, como manda a cartilha do RPG preguicoso, fomos jogados separados no mapa pra eu ter que fazer papel de entregador e buscar todo mundo a pe.' },
+      { type: 'CAMERA_RESET', durationMs: 650 },
+      { type: 'EMOTE', actorId: 'player', emote: '...', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Vou revirar esse mato. Com certeza meus companheiros estao plantados feito estatuas a poucos passos de distancia esperando eu chegar perto pra ativarem o script de fala.' }
     ]
   },
   'forest_companion_1': {
@@ -1294,7 +1311,7 @@ export const CUTSCENES_DATA: Record<string, { id: string; title: string; message
   },
   'forest_companion_2': {
     id: 'forest_companion_2',
-    title: 'O ARQUEIRO E O RIACHO',
+    title: 'O COMPANHEIRO E O RIACHO',
     messages: [
       { speaker: 'Rowan Arqueiro', text: 'Ora, ora... Vejam so quem resolveu cruzar a ponte! Eu ja estava quase virando NPC fixo vendendo flechas defeituosas pra pagar o almoco.' },
       { speaker: 'Caelen Guardiao', text: 'Rowan, a agua desse riacho mal bate no tornozelo. Voce podia simplesmente ter dado dois passos pro lado.' },
@@ -1339,9 +1356,130 @@ export const CUTSCENES_DATA: Record<string, { id: string; title: string; message
     messages: [
       { speaker: 'Caelen Guardiao', text: 'Pronto, fomos jogados no mapa mundi. Que trilha sonora dramatica e essa? Parece um teclado infantil tocando musica em MIDI!' },
       { speaker: 'Lyra Arcanista', text: 'E o tema generico de aventura. Aposto dez moedas que se dermos tres passos vamos cair numa batalha aleatoria sem aviso.' },
-      { speaker: 'Rowan Arqueiro', text: 'Olhem a escala desse mapa! A montanha tem o mesmo tamanho da minha cabeca. O senso de proporcao do desenvolvedor foi pro espaco!' },
-      { speaker: 'Elira Alquimista', text: 'E o roteiro nos manda para a Caverna do Preludio no leste. Nome bem sutil para disfarcar uma masmorra de tutorial obrigatoria.' },
-      { speaker: 'Caelen Guardiao', text: 'Entao vamos logo. E quem estiver com a mao no teclado, ve se nao gasta todo o ouro em besteira na loja!' }
+      { speaker: 'Rowan Arqueiro', text: 'Olhem a escala desse mapa! A montanha tem o mesmo tamanho da minha cabeca. E cade o minimapa pra gente se localizar? Ninguem entregou!' },
+      { speaker: 'Elira Alquimista', text: 'Pelo visto estamos completamente perdidos. Melhor irmos ate a Cidade de Cornelia logo ao norte para pedir ajuda e alguma direcao.' },
+      { speaker: 'Caelen Guardiao', text: 'Otima ideia. Todo RPG que se preze comeca batendo na porta da primeira cidade para ouvir ordens de algum nobre entediado!' }
+    ]
+  },
+  'cornelia_arrival': {
+    id: 'cornelia_arrival',
+    title: 'PORTAO DE CORNELIA',
+    messages: [
+      { speaker: 'Guarda Real', text: 'Parem! Sejam muito bem-vindos a gloriosa Cidade de Cornelia, bravos forasteiros! O Rei aguarda ansiosamente por herois no Castelo ao norte!' },
+      { speaker: 'Caelen Guardiao', text: '* Pensamento de Caelen: Incrivel. Acabamos de pisar na cidade e os guardas ja sabem que somos herois antes mesmo de falarmos nosso nome. *' },
+      { speaker: 'Lyra Arcanista', text: 'Com licenca, senhor guarda generico de armadura brilhante. Voce por acaso fica parado nesse exato ladrilho vinte e quatro horas por dia?' },
+      { speaker: 'Guarda Real', text: 'Meu dever sagrado e saudar viajantes e apontar o dedo para o Castelo de Cornelia, logo acima da praca da fonte! Sua Majestade precisa de voces!' },
+      { speaker: 'Rowan Arqueiro', text: '* Pensamento de Rowan: Quatro estranhos armados entram pela porta e ja recebem convite VIP pro trono. Seguranca nacional nota dez! *' },
+      { speaker: 'Elira Alquimista', text: 'Vamos subir ate o castelo ao norte entao. Quem sabe o rei pelo menos nos da um mapa pra gente parar de andar no escuro!' }
+    ],
+    steps: [
+      { type: 'MOVE_ACTOR', actorId: 'player', path: [{ x: 16, y: 24 }, { x: 16, y: 23 }], stepMs: 220, dir: 1 },
+      { type: 'FACE_ACTOR', actorId: 'cornelia_gate_guard_1', dir: 3 },
+      { type: 'FACE_ACTOR', actorId: 'cornelia_gate_guard_2', dir: 2 },
+      { type: 'SFX', sfx: 'alert' },
+      { type: 'EMOTE', actorId: 'cornelia_gate_guard_1', emote: '!', durationMs: 650 },
+      { type: 'DIALOGUE', speaker: 'Guarda Real', text: 'Parem! Sejam muito bem-vindos a gloriosa Cidade de Cornelia, bravos forasteiros! O Rei aguarda ansiosamente por herois no Castelo ao norte!' },
+      { type: 'EMOTE', actorId: 'player', emote: '...', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: '* Pensamento de Caelen: Incrivel. Acabamos de pisar na cidade e os guardas ja sabem que somos herois antes mesmo de falarmos nosso nome. *' },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: 'Com licenca, senhor guarda generico de armadura brilhante. Voce por acaso fica parado nesse exato ladrilho vinte e quatro horas por dia?' },
+      { type: 'CAMERA_PAN', targetX: 16, targetY: 8, durationMs: 1100 },
+      { type: 'WAIT', durationMs: 280 },
+      { type: 'DIALOGUE', speaker: 'Guarda Real', text: 'Meu dever sagrado e saudar viajantes e apontar o dedo para o Castelo de Cornelia, logo acima da praca da fonte! Sua Majestade precisa de voces!' },
+      { type: 'CAMERA_RESET', durationMs: 850 },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: '* Pensamento de Rowan: Quatro estranhos armados entram pela porta e ja recebem convite VIP pro trono. Seguranca nacional nota dez! *' },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: 'Vamos subir ate o castelo ao norte entao. Quem sabe o rei pelo menos nos da um mapa pra gente parar de andar no escuro!' }
+    ]
+  },
+  'cornelia_castle_audience': {
+    id: 'cornelia_castle_audience',
+    title: 'AUDIENCIA COM O REI',
+    messages: [
+      { speaker: 'Rei de Cornelia', text: 'Aproximem-se, nobres viajantes! Eu sou o Rei de Cornelia, monarca sabio e completamente comum deste reino pacifico!' },
+      { speaker: 'Caelen Guardiao', text: 'Majestade, nos despencamos do ceu numa floresta estranha, quase viramos almoco de lobos, nao temos um mapa e queremos cruzar o continente para resolver nossa situacao.' },
+      { speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Olha a cara desse rei. Coroa padrao, barba padrao, discurso padrao. Ele saiu direto de um gerador automatico de monarcas! *' },
+      { speaker: 'Rei de Cornelia', text: 'Ah, que terrivel tragedia, bravos aventureiros! Eu adoraria ajudar voces e entregar recursos do reino imediatamente, MAS...' },
+      { speaker: 'Rowan Arqueiro', text: 'La vem o famoso MAS de todo NPC com coroa. Aposto uma bota furada que tem um monstro travando alguma coisa!' },
+      { speaker: 'Rei de Cornelia', text: 'Exato! A temivel Gargula do Preludio esta causando grande transtorno alem do rio ao leste! Por seguranca, nao posso abaixar a Ponte Real depois da Caverna do Preludio!' },
+      { speaker: 'Elira Alquimista', text: '* Pensamento de Elira: Deixa eu ver se entendi: o reino tem dezenas de guardas em volta do trono, mas precisa de quatro perdidos sem mapa pra resolver o problema? *' },
+      { speaker: 'Rei de Cornelia', text: 'A ponte do rio ate a caverna esta aberta para voces! Cruzem para o leste, entrem na Caverna do Preludio, derrotem a Gargula e retornem aqui para receber minha eterna gratidao!' },
+      { speaker: 'Caelen Guardiao', text: '* Pensamento de Caelen: Trabalho terceirizado nao remunerado. Pelo menos ja sabemos que o chefe fica na Caverna do Preludio ao sudeste daqui. *' }
+    ],
+    steps: [
+      {
+        type: 'MOVE_ACTOR',
+        actorId: 'player',
+        path: [
+          { x: 11, y: 14 },
+          { x: 11, y: 13 },
+          { x: 11, y: 12 },
+          { x: 11, y: 11 },
+          { x: 11, y: 10 },
+          { x: 11, y: 9 },
+          { x: 11, y: 8 },
+        ],
+        stepMs: 170,
+        dir: 1,
+      },
+      { type: 'CAMERA_PAN', targetX: 11, targetY: 4, durationMs: 850 },
+      { type: 'EMOTE', actorId: 'cornelia_king', emote: '!', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Aproximem-se, nobres viajantes! Eu sou o Rei de Cornelia, monarca sabio e completamente comum deste reino pacifico!' },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Majestade, nos despencamos do ceu numa floresta estranha, quase viramos almoco de lobos, nao temos um mapa e queremos cruzar o continente para resolver nossa situacao.' },
+      { type: 'EMOTE', actorId: 'player', emote: '...', durationMs: 500 },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Olha a cara desse rei. Coroa padrao, barba padrao, discurso padrao. Ele saiu direto de um gerador automatico de monarcas! *' },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Ah, que terrivel tragedia, bravos aventureiros! Eu adoraria ajudar voces e entregar recursos do reino imediatamente, MAS...' },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'La vem o famoso MAS de todo NPC com coroa. Aposto uma bota furada que tem um monstro travando alguma coisa!' },
+      { type: 'EMOTE', actorId: 'cornelia_king', emote: 'sweat', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Exato! A temivel Gargula do Preludio esta causando grande transtorno alem do rio ao leste! Por seguranca, nao posso abaixar a Ponte Real depois da Caverna do Preludio!' },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: '* Pensamento de Elira: Deixa eu ver se entendi: o reino tem dezenas de guardas em volta do trono, mas precisa de quatro perdidos sem mapa pra resolver o problema? *' },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'A ponte do rio ate a caverna esta aberta para voces! Cruzem para o leste, entrem na Caverna do Preludio, derrotem a Gargula e retornem aqui para receber minha eterna gratidao!' },
+      { type: 'CAMERA_RESET', durationMs: 750 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: '* Pensamento de Caelen: Trabalho terceirizado nao remunerado. Pelo menos ja sabemos que o chefe fica na Caverna do Preludio ao sudeste daqui. *' }
+    ]
+  },
+  'cornelia_king_victory': {
+    id: 'cornelia_king_victory',
+    title: 'A PONTE E O MAPA',
+    messages: [
+      { speaker: 'Rei de Cornelia', text: 'Louvados sejam os quatro herois! Mensageiros acabam de confirmar que a temivel Gargula do Preludio foi finalmente derrotada por voces!' },
+      { speaker: 'Caelen Guardiao', text: 'Foi bem tranquilo ate. Agora que limpamos a sujeira da caverna, podemos finalmente passar dessa bendita ponte ou tem mais burocracia?' },
+      { speaker: 'Rei de Cornelia', text: 'Como recompensa por vossa coragem lendaria, ordeno neste instante que abaixem a Ponte Real de Cornelia apos a caverna, abrindo o caminho rumo ao leste!' },
+      { speaker: 'Rowan Arqueiro', text: '* Pensamento de Rowan: A gente enfrenta sentinelas e gargulas de pedra so para apertarem uma alavanca de ponte que ja devia estar abaixada... *' },
+      { speaker: 'Rei de Cornelia', text: 'E ainda ha mais! Tomem este pergaminho rarissimo da coroa: o Mapa Oficial de Eldoria! Agora voces poderao se localizar pelo continente inteiro!' },
+      { speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Espere... Nos arriscamos a pele numa masmorra umida e o grande premio de Estado e um pedaco de papel com rabiscos de montanha? *' },
+      { speaker: 'Elira Alquimista', text: 'Todo esse drama real, guarda no portao, discurso generico e luta contra gargula... Tudo isso por um mapa e uma ponte liberada! Incrivel!' },
+      { speaker: 'Rei de Cornelia', text: 'Vao em paz, salvadores de Eldoria! Que a luz dos cristais guie seus passos rumo a cidade portuaria de Pravoca!' }
+    ],
+    steps: [
+      {
+        type: 'MOVE_ACTOR',
+        actorId: 'player',
+        path: [
+          { x: 11, y: 13 },
+          { x: 11, y: 12 },
+          { x: 11, y: 11 },
+          { x: 11, y: 10 },
+          { x: 11, y: 9 },
+          { x: 11, y: 8 },
+        ],
+        stepMs: 165,
+        dir: 1,
+      },
+      { type: 'CAMERA_PAN', targetX: 11, targetY: 4, durationMs: 800 },
+      { type: 'SFX', sfx: 'fanfare' },
+      { type: 'EMOTE', actorId: 'cornelia_king', emote: '!', durationMs: 700 },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Louvados sejam os quatro herois! Mensageiros acabam de confirmar que a temivel Gargula do Preludio foi finalmente derrotada por voces!' },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Foi bem tranquilo ate. Agora que limpamos a sujeira da caverna, podemos finalmente passar dessa bendita ponte ou tem mais burocracia?' },
+      { type: 'SFX', sfx: 'confirm' },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Como recompensa por vossa coragem lendaria, ordeno neste instante que abaixem a Ponte Real de Cornelia apos a caverna, abrindo o caminho rumo ao leste!' },
+      { type: 'EMOTE', actorId: 'player', emote: 'sweat', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: '* Pensamento de Rowan: A gente enfrenta sentinelas e gargulas de pedra so para apertarem uma alavanca de ponte que ja devia estar abaixada... *' },
+      { type: 'SFX', sfx: 'fanfare' },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'E ainda ha mais! Tomem este pergaminho rarissimo da coroa: o Mapa Oficial de Eldoria! Agora voces poderao se localizar pelo continente inteiro!' },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Espere... Nos arriscamos a pele numa masmorra umida e o grande premio de Estado e um pedaco de papel com rabiscos de montanha? *' },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: 'Todo esse drama real, guarda no portao, discurso generico e luta contra gargula... Tudo isso por um mapa e uma ponte liberada! Incrivel!' },
+      { type: 'CAMERA_RESET', durationMs: 750 },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Vao em paz, salvadores de Eldoria! Que a luz dos cristais guie seus passos rumo a cidade portuaria de Pravoca!' }
     ]
   },
   'enter_preludio': {
@@ -1349,8 +1487,8 @@ export const CUTSCENES_DATA: Record<string, { id: string; title: string; message
     title: 'CAVERNA DO PRELUDIO',
     messages: [
       { speaker: 'Caelen Guardiao', text: 'Entramos na Caverna do Preludio. Escura, cheia de morcegos e com uma musica de suspense bem previsivel.' },
-      { speaker: 'Rowan Arqueiro', text: 'Aposto que o monstro la no fundo e so um orc maior com a cor trocada pra fingir que e ameacador.' },
-      { speaker: 'Lyra Arcanista', text: 'E ele vai soltar um selo que convenientemente abre a proxima ponte do mapa. Roteiro escrito em cinco minutos no guardanapo!' },
+      { speaker: 'Rowan Arqueiro', text: 'Aposto que a famosa Gargula do Preludio la no fundo e so um bicho cinza com cara de bravo pra justificar a ponte fechada.' },
+      { speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Derrotar monstro pra ganhar licenca de travessia do rei. Roteiro escrito em cinco minutos no guardanapo! *' },
       { speaker: 'Elira Alquimista', text: 'Pelo menos tem baus com a letra X pintada. Porque todo bom tesouro secreto precisa de uma placa gigante dizendo pegue aqui.' }
     ]
   },
