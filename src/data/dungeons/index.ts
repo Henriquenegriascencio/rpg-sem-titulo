@@ -10,6 +10,7 @@ import { dungeonFinal } from './final';
 
 export * from './types';
 export { dungeonPreludio, dungeonDesafio, dungeonTerra, dungeonFogo, dungeonAgua, dungeonAr, dungeonFinal };
+export { CHAOS_PHASE2_POSSESSED_KING } from './final';
 
 export const ALL_DUNGEONS: Record<string, DungeonArea> = {
   DUNGEON_PRELUDIO: dungeonPreludio,
@@ -85,8 +86,8 @@ export const getDungeonEntranceSpawn = (dungeonIdOrMapId: string): { x: number; 
   if (dungeonIdOrMapId.includes('TERRA')) return { x: 4, y: 19 };
   if (dungeonIdOrMapId.includes('FOGO')) return { x: 5, y: 19 };
   if (dungeonIdOrMapId.includes('AGUA')) return { x: 5, y: 19 };
-  if (dungeonIdOrMapId.includes('AR')) return { x: 8, y: 14 };
-  if (dungeonIdOrMapId.includes('FINAL')) return { x: 4, y: 19 };
+  if (dungeonIdOrMapId.includes('AR')) return { x: 13, y: 20 };
+  if (dungeonIdOrMapId.includes('FINAL')) return { x: 12, y: 17 };
   return { x: 5, y: 19 };
 };
 
@@ -106,14 +107,15 @@ export const getDungeonSafeFloorSpawn = (mapId: string): { x: number; y: number 
         const nx = upStair.fromX + dx;
         const ny = upStair.fromY + dy;
         const t = floor.map[ny]?.[nx];
-        if (t === '.' || t === 'B') {
+        if (t === '.' || t === 'B' || t === 'D') {
           return { x: nx, y: ny };
         }
       }
     }
     for (let y = 1; y < floor.map.length - 1; y++) {
       for (let x = 1; x < floor.map[y].length - 1; x++) {
-        if (floor.map[y][x] === '.' || floor.map[y][x] === 'B') {
+        const t = floor.map[y][x];
+        if (t === '.' || t === 'B' || t === 'D') {
           return { x, y };
         }
       }
@@ -160,6 +162,12 @@ export const getDungeonMiniBoss = (mapId: string): Enemy | undefined => {
   return floor?.miniBoss;
 };
 
+// Retrieve extra bosses for multi-boss floors
+export const getDungeonExtraBosses = (mapId: string): Enemy[] => {
+  const floor = DUNGEON_FLOORS[mapId];
+  return floor?.extraBosses || [];
+};
+
 // Retrieve boss for a floor
 export const getDungeonBoss = (mapId: string): Enemy => {
   const floor = DUNGEON_FLOORS[mapId];
@@ -181,9 +189,9 @@ export const getDungeonBoss = (mapId: string): Enemy => {
   if (mapId.startsWith('DUNGEON_FOGO')) return dungeonFogo.floors[3].boss!;
   if (mapId.startsWith('DUNGEON_AGUA')) return dungeonAgua.floors[5].boss!;
   if (mapId.startsWith('DUNGEON_AR')) return dungeonAr.floors[5].boss!;
-  if (mapId.startsWith('DUNGEON_FINAL')) return dungeonFinal.floors[2].boss!;
+  if (mapId.startsWith('DUNGEON_FINAL')) return dungeonFinal.floors[dungeonFinal.floors.length - 1].boss!;
 
   // Fallback to Chaos if none defined
-  return dungeonFinal.floors[2].boss!;
+  return dungeonFinal.floors[dungeonFinal.floors.length - 1].boss!;
 };
 

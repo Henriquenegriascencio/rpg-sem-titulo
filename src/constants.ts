@@ -837,9 +837,9 @@ export const ENEMY_TEMPLATES: Record<EnemyType, EnemyTemplate> = {
     ]
   },
   boss_chaos: {
-    name: 'Chaos Supremo',
+    name: 'Chaos Supremo - Rei Possuido',
     emoji: '',
-    stats: { hp: 11500, maxHp: 11500, mp: 500, maxMp: 500, sp: 0, maxSp: 100, batPwr: 105, def: 56, magDef: 64, mBlock: 36, vel: 24, vigor: 68, magPwr: 90, mov: 3, for: 68, int: 90 },
+    stats: { hp: 15500, maxHp: 15500, mp: 999, maxMp: 999, sp: 0, maxSp: 100, batPwr: 126, def: 62, magDef: 72, mBlock: 38, vel: 26, vigor: 76, magPwr: 108, mov: 4, for: 76, int: 108 },
     weapon: WEAPONS.masamune,
     gold: 7500,
     baseGold: 7500,
@@ -962,23 +962,23 @@ export const AREA_MODIFIERS: Record<string, {
     allowedTypes: []
   },
   DUNGEON_DESAFIO_1: {
-    name: 'Cidadela dos Desafios - Area 1',
+    name: 'Coliseu dos Desafios - Arena Central',
     expMult: 1.25,
     goldMult: 1.2,
-    minEnemies: 2,
-    maxEnemies: 4,
-    allowedTypes: ['esqueleto', 'fantasma', 'cavaleiro_renegado']
-  },
-  DUNGEON_DESAFIO_2: {
-    name: 'Cidadela dos Desafios - Area 2 Saloes do Campeao',
-    expMult: 1.35,
-    goldMult: 1.25,
     minEnemies: 0,
     maxEnemies: 0,
     allowedTypes: []
   },
+  DUNGEON_DESAFIO_2: {
+    name: 'Prisao Secreta - Ala das Celas',
+    expMult: 1.35,
+    goldMult: 1.25,
+    minEnemies: 2,
+    maxEnemies: 4,
+    allowedTypes: ['esqueleto', 'fantasma', 'cavaleiro_renegado']
+  },
   DUNGEON_DESAFIO_3: {
-    name: 'Cidadela dos Desafios - Area 3 Arena dos Campeoes',
+    name: 'Prisao Profunda - Camara do Carcereiro',
     expMult: 1.45,
     goldMult: 1.35,
     minEnemies: 0,
@@ -1138,7 +1138,7 @@ export const AREA_MODIFIERS: Record<string, {
     allowedTypes: []
   },
   DUNGEON_FINAL_1: {
-    name: 'Templo do Caos - Area 1',
+    name: 'Templo do Caos - Area 1 Vestibulo das Memorias',
     expMult: 2.2,
     goldMult: 1.8,
     minEnemies: 4,
@@ -1146,17 +1146,33 @@ export const AREA_MODIFIERS: Record<string, {
     allowedTypes: ['quimera', 'cavaleiro_apocalipse', 'demonio_vazio']
   },
   DUNGEON_FINAL_2: {
-    name: 'Templo do Caos - Area 2 Catacumbas do Apocalipse',
-    expMult: 2.4,
-    goldMult: 1.9,
+    name: 'Templo do Caos - Area 2 Camara de Terra e Fogo',
+    expMult: 2.5,
+    goldMult: 2.0,
     minEnemies: 0,
     maxEnemies: 0,
     allowedTypes: []
   },
   DUNGEON_FINAL_3: {
-    name: 'Templo do Caos - Area 3 Trono de Chaos',
-    expMult: 2.6,
-    goldMult: 2.0,
+    name: 'Templo do Caos - Area 3 Abismo de Agua e Ar',
+    expMult: 2.7,
+    goldMult: 2.2,
+    minEnemies: 0,
+    maxEnemies: 0,
+    allowedTypes: []
+  },
+  DUNGEON_FINAL_4: {
+    name: 'Templo do Caos - Area 4 Ponte dos Seis Ecos',
+    expMult: 2.8,
+    goldMult: 2.3,
+    minEnemies: 0,
+    maxEnemies: 0,
+    allowedTypes: []
+  },
+  DUNGEON_FINAL_5: {
+    name: 'Templo do Caos - Area 5 Trono Primordial de Chaos',
+    expMult: 3.0,
+    goldMult: 2.5,
     minEnemies: 0,
     maxEnemies: 0,
     allowedTypes: []
@@ -1175,8 +1191,8 @@ export const GET_DUNGEON_BOSS = (mapId: MapId): Enemy => {
 export { getDungeonMiniBoss, isDungeonBossFloor, isDungeonMiniBossFloor };
 
 export const BOSS: Enemy = {
-  ...GET_DUNGEON_BOSS('DUNGEON_FINAL_3'),
-  x: 8,
+  ...GET_DUNGEON_BOSS('DUNGEON_FINAL_5'),
+  x: 15,
   y: 6
 };
 
@@ -1232,35 +1248,7 @@ export const CHESTS_DATA: Record<string, { type: 'item' | 'weapon' | 'gold'; ite
   'DUNGEON_AGUA_2_3_13': { type: 'weapon', weaponId: 'cajado_arcano', name: 'Cajado Arcano das Mares' },
   'DUNGEON_AGUA_2_4_13': { type: 'weapon', weaponId: 'cajado_arcano', name: 'Cajado Arcano das Mares' },
 
-  // Ar Floor 1, 2, 3
-  'DUNGEON_AR_1_4_3': { type: 'item', itemId: 'hi_pocao', name: 'Hi-Pocao Celeste dos Ventos' },
-  'DUNGEON_AR_1_17_12': { type: 'gold', gold: 600, name: '600 Moedas da Miragem' },
-  'DUNGEON_AR_1_19_12': { type: 'gold', gold: 600, name: '600 Moedas da Miragem' },
-  'DUNGEON_AR_2_4_14': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix do Furacao' },
-  'DUNGEON_AR_2_18_12': { type: 'gold', gold: 750, name: '750 Moedas das Nuvens' },
-  'DUNGEON_AR_2_17_12': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix do Furacao' },
-  'DUNGEON_AR_3_3_3': { type: 'item', itemId: 'elixir', name: 'Elixir do Pico Celeste' },
-  'DUNGEON_AR_3_4_3': { type: 'item', itemId: 'elixir', name: 'Elixir do Pico Celeste' },
-  'DUNGEON_AR_3_3_13': { type: 'weapon', weaponId: 'arco_elfico', name: 'Arco Elfico das Nuvens de Tiamat' },
-  'DUNGEON_AR_3_4_13': { type: 'weapon', weaponId: 'arco_elfico', name: 'Arco Elfico das Nuvens de Tiamat' },
-  'DUNGEON_AR_3_17_13': { type: 'weapon', weaponId: 'arco_elfico', name: 'Arco Elfico das Nuvens de Tiamat' },
-
-  // Final Floor 1 (4 Bastioes), Floor 2 (Catacumbas), Floor 3 (Trono de Chaos)
-  'DUNGEON_FINAL_1_3_3': { type: 'item', itemId: 'elixir', name: 'Elixir do Bastiao Noroeste' },
-  'DUNGEON_FINAL_1_4_3': { type: 'item', itemId: 'elixir', name: 'Elixir do Bastiao Noroeste' },
-  'DUNGEON_FINAL_1_19_3': { type: 'gold', gold: 1200, name: '1200 Moedas do Bastiao Nordeste' },
-  'DUNGEON_FINAL_1_20_3': { type: 'gold', gold: 1200, name: '1200 Moedas do Bastiao Nordeste' },
-  'DUNGEON_FINAL_1_3_12': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix do Bastiao Sudoeste' },
-  'DUNGEON_FINAL_1_4_13': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix do Bastiao Sudoeste' },
-  'DUNGEON_FINAL_1_19_13': { type: 'gold', gold: 1200, name: '1200 Moedas do Bastiao Sudeste' },
-  'DUNGEON_FINAL_1_20_12': { type: 'gold', gold: 1200, name: '1200 Moedas do Bastiao Sudeste' },
-  'DUNGEON_FINAL_2_4_4': { type: 'item', itemId: 'elixir', name: 'Elixir das Catacumbas' },
-  'DUNGEON_FINAL_2_4_10': { type: 'weapon', weaponId: 'masamune', name: 'Lamina Masamune do Vazio' },
-  'DUNGEON_FINAL_2_19_4': { type: 'gold', gold: 1500, name: '1500 Moedas Antigas' },
-  'DUNGEON_FINAL_3_3_3': { type: 'item', itemId: 'elixir', name: 'Elixir Supremo do Caos' },
-  'DUNGEON_FINAL_3_4_3': { type: 'item', itemId: 'elixir', name: 'Elixir Supremo do Caos' },
-  'DUNGEON_FINAL_3_3_13': { type: 'weapon', weaponId: 'excalibur', name: 'Lendaria Espada Excalibur' },
-  'DUNGEON_FINAL_3_4_13': { type: 'weapon', weaponId: 'excalibur', name: 'Lendaria Espada Excalibur' },
+  // Baus modulares de AR e FINAL agora sao carregados diretamente de DUNGEON_CHESTS
 
   // Baus do Mapa Mundi - Exploracao Nao-Linear
   'OVERWORLD_18_92': { type: 'weapon', weaponId: 'espada_ferro', name: 'Espada do Cabo Ocidental' },
@@ -1492,14 +1480,132 @@ export const CUTSCENES_DATA: Record<string, import('./types').Cutscene> = {
       { speaker: 'Elira Alquimista', text: 'Pelo menos tem baus com a letra X pintada. Porque todo bom tesouro secreto precisa de uma placa gigante dizendo pegue aqui.' }
     ]
   },
+  'pravoca_arrival': {
+    id: 'pravoca_arrival',
+    title: 'O VELHO SABIO DE PRAVOCA',
+    messages: [
+      { speaker: 'Velho Sabio', text: 'Ora, finalmente chegaram a Pravoca! O Rei de Cornelia me avisou por corvo mensageiro sobre os bravos viajantes que abriram a ponte.' },
+      { speaker: 'Caelen Guardiao', text: 'Mais um velho conhecido da coroa aparecendo do nada no meio da rua... Deixe-me adivinhar: outro favor sem pagamento?' },
+      { speaker: 'Velho Sabio', text: 'De modo algum! Se voces marcharem ate a Dungeon do Desafio a oeste daqui, receberao um poder incompreensivel capaz de despertar suas verdadeiras classes!' },
+      { speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Poder incompreensivel dado de graca numa masmorra? Isso cheira a pegadinha com taxa oculta. *' },
+      { speaker: 'Rowan Arqueiro', text: 'Espera ai... Ninguem oferece poder incompreensivel sem cobrar nada. O que tem la dentro exatamente?' },
+      { speaker: 'Elira Alquimista', text: 'Se for mais um castelo cheio de fantasmas entediados, pelo menos esperamos que tenha algum tesouro util!' },
+      { speaker: 'Velho Sabio', text: 'Escutem bem: aquele lugar parece um Coliseu comum de batalhas, mas e cheio de perigos misteriosos e armadilhas escondidas! Vou acompanhar voces temporariamente apenas para ajudar a nao cairem nas armadilhas!' },
+      { speaker: 'Caelen Guardiao', text: 'Otimo... Agora nossa fila indiana de quatro herois ganhou um quinto integrante misterioso que jura que so quer ajudar.' }
+    ],
+    steps: [
+      { type: 'MOVE_ACTOR', actorId: 'player', path: [{ x: 15, y: 17 }, { x: 15, y: 16 }], stepMs: 180, dir: 1 },
+      { type: 'SFX', sfx: 'alert' },
+      { type: 'EMOTE', actorId: 'pravoca_royal_sage', emote: '!', durationMs: 600 },
+      { type: 'MOVE_ACTOR', actorId: 'pravoca_royal_sage', path: [{ x: 15, y: 13 }, { x: 15, y: 14 }, { x: 15, y: 15 }], stepMs: 190, dir: 0 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Ora, finalmente chegaram a Pravoca! O Rei de Cornelia me avisou por corvo mensageiro sobre os bravos viajantes que abriram a ponte.' },
+      { type: 'EMOTE', actorId: 'player', emote: '...', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Mais um velho conhecido da coroa aparecendo do nada no meio da rua... Deixe-me adivinhar: outro favor sem pagamento?' },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'De modo algum! Se voces marcharem ate a Dungeon do Desafio a oeste daqui, receberao um poder incompreensivel capaz de despertar suas verdadeiras classes!' },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Poder incompreensivel dado de graca numa masmorra? Isso cheira a pegadinha com taxa oculta. *' },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'Espera ai... Ninguem oferece poder incompreensivel sem cobrar nada. O que tem la dentro exatamente?' },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: 'Se for mais um castelo cheio de fantasmas entediados, pelo menos esperamos que tenha algum tesouro util!' },
+      { type: 'EMOTE', actorId: 'pravoca_royal_sage', emote: '!', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Escutem bem: aquele lugar parece um Coliseu comum de batalhas, mas e cheio de perigos misteriosos e armadilhas escondidas! Vou acompanhar voces temporariamente apenas para ajudar a nao cairem nas armadilhas!' },
+      { type: 'EMOTE', actorId: 'player', emote: 'sweat', durationMs: 600 },
+      { type: 'SFX', sfx: 'confirm' },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Otimo... Agora nossa fila indiana de quatro herois ganhou um quinto integrante misterioso que jura que so quer ajudar.' }
+    ]
+  },
   'enter_desafio': {
     id: 'enter_desafio',
-    title: 'CIDADELA DOS DESAFIOS',
+    title: 'COLISEU DOS DESAFIOS',
     messages: [
-      { speaker: 'Caelen Guardiao', text: 'Cidadela dos Desafios! O nome promete perigos mortais, mas no fundo e so um monte de corredor cinza repetido.' },
-      { speaker: 'Rowan Arqueiro', text: 'Disseram que o chefe e o Cavaleiro Sombrio. Ja ate imagino: capa preta, risada maligna e uma espada maior do que ele mesmo.' },
-      { speaker: 'Lyra Arcanista', text: 'E derrotando ele ganhamos o Amuleto dos Sabios pra abrir uma barreira que qualquer um pularia se esse jogo tivesse botao de pulo.' },
-      { speaker: 'Elira Alquimista', text: 'Malditas barreiras invisiveis de RPG dos anos noventa! Vamos logo acabar com ele antes que o jogo trave.' }
+      { speaker: 'Caelen Guardiao', text: 'Entao este e o famoso lugar do poder incompreensivel... Mas olhem em volta: parece apenas um Coliseu comum de batalhas!' },
+      { speaker: 'Rowan Arqueiro', text: 'Areia no chao, arquibancada vazia e um portao trancado la no fundo norte. Cade os perigos misteriosos que o velho prometeu?' },
+      { speaker: 'Velho Sabio', text: 'Nao se deixem enganar pelas aparencias de arena! Enfrentem o Campeao do Coliseu no centro e investiguem aquele portao ao norte.' },
+      { speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Ele insiste tanto em entrar aqui atras daquele portao que estou quase esperando uma emboscada... *' }
+    ],
+    steps: [
+      { type: 'CAMERA_PAN', targetX: 15, targetY: 11, durationMs: 850 },
+      { type: 'WAIT', durationMs: 220 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Entao este e o famoso lugar do poder incompreensivel... Mas olhem em volta: parece apenas um Coliseu comum de batalhas!' },
+      { type: 'CAMERA_PAN', targetX: 15, targetY: 4, durationMs: 750 },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'Areia no chao, arquibancada vazia e um portao trancado la no fundo norte. Cade os perigos misteriosos que o velho prometeu?' },
+      { type: 'CAMERA_RESET', durationMs: 700 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Nao se deixem enganar pelas aparencias de arena! Enfrentem o Campeao do Coliseu no centro e investiguem aquele portao ao norte.' },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Ele insiste tanto em entrar aqui atras daquele portao que estou quase esperando uma emboscada... *' }
+    ]
+  },
+  'desafio_secret_gate': {
+    id: 'desafio_secret_gate',
+    title: 'PORTAO SECRETO DO COLISEU',
+    messages: [
+      { speaker: 'Caelen Guardiao', text: 'A tranca cedeu! Olhem atras do portao... Uma escadaria escondida descendo para baixo da arena!' },
+      { speaker: 'Elira Alquimista', text: 'Por que diabos um Coliseu de torneios teria uma passagem subterranea secreta trancada atras da arquibancada?' },
+      { speaker: 'Velho Sabio', text: 'Fiquem atentos onde pisam la embaixo! Estou logo atras de voces para desarmar qualquer armadilha oculta.' }
+    ],
+    steps: [
+      { type: 'SFX', sfx: 'door' },
+      { type: 'CAMERA_SHAKE', intensity: 4, durationMs: 360 },
+      { type: 'CAMERA_PAN', targetX: 15, targetY: 1, durationMs: 750 },
+      { type: 'EMOTE', actorId: 'player', emote: '!', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'A tranca cedeu! Olhem atras do portao... Uma escadaria escondida descendo para baixo da arena!' },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: 'Por que diabos um Coliseu de torneios teria uma passagem subterranea secreta trancada atras da arquibancada?' },
+      { type: 'CAMERA_RESET', durationMs: 650 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Fiquem atentos onde pisam la embaixo! Estou logo atras de voces para desarmar qualquer armadilha oculta.' }
+    ]
+  },
+  'desafio_prison_arrival': {
+    id: 'desafio_prison_arrival',
+    title: 'PRISAO SECRETA DO COLISEU',
+    messages: [
+      { speaker: 'Rowan Arqueiro', text: 'Esperem um segundo... Isso nao e mais uma arena! E uma masmorra inteira cheia de prisoes e grades de ferro!' },
+      { speaker: 'Lyra Arcanista', text: 'Celas trancadas, correntes nas paredes e placas de espinhos no chao... Um Coliseu de fachada escondendo uma prisao subterranea!' },
+      { speaker: 'Velho Sabio', text: 'Nao disse que havia perigos misteriosos aqui dentro? Deixem as armadilhas comigo e abram as celas se quiserem resgatar os tesouros antigos!' },
+      { speaker: 'Elira Alquimista', text: '* Pensamento de Elira: O pior e que ele realmente parece estar nos ajudando... O que sera que esse velho quer de verdade? *' }
+    ],
+    steps: [
+      { type: 'CAMERA_PAN', targetX: 10, targetY: 6, durationMs: 750 },
+      { type: 'WAIT', durationMs: 180 },
+      { type: 'CAMERA_PAN', targetX: 21, targetY: 8, durationMs: 850 },
+      { type: 'EMOTE', actorId: 'player', emote: '!', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'Esperem um segundo... Isso nao e mais uma arena! E uma masmorra inteira cheia de prisoes e grades de ferro!' },
+      { type: 'CAMERA_RESET', durationMs: 750 },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: 'Celas trancadas, correntes nas paredes e placas de espinhos no chao... Um Coliseu de fachada escondendo uma prisao subterranea!' },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Nao disse que havia perigos misteriosos aqui dentro? Deixem as armadilhas comigo e abram as celas se quiserem resgatar os tesouros antigos!' },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: '* Pensamento de Elira: O pior e que ele realmente parece estar nos ajudando... O que sera que esse velho quer de verdade? *' }
+    ]
+  },
+  'desafio_boss_victory_sage': {
+    id: 'desafio_boss_victory_sage',
+    title: 'A DESPEDIDA DO VELHO SABIO',
+    messages: [
+      { speaker: 'Velho Sabio', text: 'Maravilhoso! Voces venceram o Carcereiro Sombrio e receberam o despertar das classes! Estou muito satisfeito por ter conseguido ajudar voces ate aqui!' },
+      { speaker: 'Caelen Guardiao', text: 'Certo, hora da verdade, velho. Ja enfrentamos o chefe da prisao e ganhamos o poder novo. O que voce quer em troca disso tudo?' },
+      { speaker: 'Rowan Arqueiro', text: 'Pode falar logo! Metade do nosso ouro, algum artefato proibido ou outra tarefa absurda? Estamos prontos para o golpe.' },
+      { speaker: 'Velho Sabio', text: 'Em troca? Ora, absolutamente nada! Como amigo do Rei de Cornelia, eu apenas queria ajudar os novos defensores de Eldoria a ficarem fortes!' },
+      { speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Como assim ele nao quer trair a gente nem cobrar nada? Que tipo de personagem secundario e esse?! *' },
+      { speaker: 'Velho Sabio', text: 'A proposito, os 4 templos e dungeons elementais de Terra, Fogo, Agua e Ar acabam de despertar e estao prontos para serem desbravados! Boa sorte, jovens herois!' },
+      { speaker: 'Elira Alquimista', text: 'Ele simplesmente... foi embora sem pedir nada e jogou quatro masmorras elementais nas nossas costas...' },
+      { speaker: 'Caelen Guardiao', text: 'Continuo completamente confuso com esse sujeito... Mas quer saber? Que alivio finalmente termos nos livrado dele!' }
+    ],
+    steps: [
+      { type: 'MOVE_ACTOR', actorId: 'desafio_sage_npc', path: [{ x: 15, y: 11 }, { x: 15, y: 10 }, { x: 15, y: 9 }], stepMs: 200, dir: 1 },
+      { type: 'FACE_ACTOR', actorId: 'player', dir: 0 },
+      { type: 'EMOTE', actorId: 'desafio_sage_npc', emote: 'heart', durationMs: 700 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Maravilhoso! Voces venceram o Carcereiro Sombrio e receberam o despertar das classes! Estou muito satisfeito por ter conseguido ajudar voces ate aqui!' },
+      { type: 'EMOTE', actorId: 'player', emote: '...', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Certo, hora da verdade, velho. Ja enfrentamos o chefe da prisao e ganhamos o poder novo. O que voce quer em troca disso tudo?' },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'Pode falar logo! Metade do nosso ouro, algum artefato proibido ou outra tarefa absurda? Estamos prontos para o golpe.' },
+      { type: 'EMOTE', actorId: 'desafio_sage_npc', emote: '!', durationMs: 600 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Em troca? Ora, absolutamente nada! Como amigo do Rei de Cornelia, eu apenas queria ajudar os novos defensores de Eldoria a ficarem fortes!' },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 650 },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: '* Pensamento de Lyra: Como assim ele nao quer trair a gente nem cobrar nada? Que tipo de personagem secundario e esse?! *' },
+      { type: 'SFX', sfx: 'confirm' },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'A proposito, os 4 templos e dungeons elementais de Terra, Fogo, Agua e Ar acabam de despertar e estao prontos para serem desbravados! Boa sorte, jovens herois!' },
+      { type: 'MOVE_ACTOR', actorId: 'desafio_sage_npc', path: [{ x: 15, y: 10 }, { x: 15, y: 11 }, { x: 15, y: 12 }, { x: 15, y: 13 }, { x: 15, y: 14 }], stepMs: 170, dir: 0 },
+      { type: 'EMOTE', actorId: 'player', emote: 'sweat', durationMs: 650 },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: 'Ele simplesmente... foi embora sem pedir nada e jogou quatro masmorras elementais nas nossas costas...' },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Continuo completamente confuso com esse sujeito... Mas quer saber? Que alivio finalmente termos nos livrado dele!' }
     ]
   },
   'enter_terra': {
@@ -1550,6 +1656,52 @@ export const CUTSCENES_DATA: Record<string, import('./types').Cutscene> = {
       { speaker: 'Lyra Arcanista', text: 'Ele com certeza vai dizer que tudo fazia parte do plano dele e que vai resetar o tempo. Haja paciencia pra vilao melodramatico!' },
       { speaker: 'Rowan Arqueiro', text: 'Se a gente perder agora, quem estiver jogando vai ter que assistir essa cutscene inteira de novo porque esqueceram de colocar botao de pular!' },
       { speaker: 'Elira Alquimista', text: 'Tomem todas as pocoes que sobraram na mochila e vamos zerar essa bomba de jogo de uma vez por todas!' }
+    ]
+  },
+  'chaos_phase1_escape': {
+    id: 'chaos_phase1_escape',
+    title: 'A FUGA DE CHAOS E A RUINA DE GAIA',
+    messages: [
+      { speaker: 'Chaos - O Deus da Destruicao', text: 'Argh... Malditos mortais! Voces romperam meu corpo fisico, mas minha essencia jamas morrera aqui! Vou me recolher nas fendas e consumir este mundo inteiro!' },
+      { speaker: 'Rowan Arqueiro', text: 'Ele... desapareceu na fenda?! Espera ai, a musica de vitoria nao tocou e os creditos nao subiram! Ganhamo ou nao ganhamos?' },
+      { speaker: 'Lyra Arcanista', text: 'A sensacao de vitoria passou rapido demais... Esse silencio no santuario parece estranho. Ele fugiu vivo!' },
+      { speaker: 'Velho Sabio', text: 'HEROIS! SOCORRO! DEU MUITO RUIM LA EM GAIA!!' },
+      { speaker: 'Caelen Guardiao', text: 'Velho Sabio?! O que voce esta fazendo dentro da ultima masmorra do jogo?! E o que aconteceu em Gaia?!' },
+      { speaker: 'Velho Sabio', text: 'Gaia inteira foi completamente destruida pelas chamas do Caos! Casas em ruinas, ceu coberto de cinzas... Nao sobrou pedra sobre pedra enquanto voces lutavam aqui!' },
+      { speaker: 'Elira Alquimista', text: 'O que?! Gaia foi destruida?! Mas espera... se Chaos fugiu ferido para onde ele foi parar?!' },
+      { speaker: 'Rei de Cornelia', text: 'Jovens herois! Eu vim as pressas pela ponte dimensional ao ouvir que o templo estava desabando! Voces estao bem?!' },
+      { speaker: 'Rowan Arqueiro', text: 'Majestade?! Que entrada mais conveniente no meio da sala do chefe final! Espera... tem uma sombra roxa atras do senhor!' },
+      { speaker: 'Chaos Supremo - Rei Possuido', text: 'HAHAHA! O receptaculo perfeito veio andando ate mim! Enquanto lamentavam a destruicao de Gaia, tomei o corpo do Rei de Cornelia! Agora enfrentem a forma absoluta do Caos!' },
+      { speaker: 'Caelen Guardiao', text: 'Ele possuiu o proprio Rei! Preparem todas as armas e magias, esta e a batalha final de verdade!' }
+    ],
+    steps: [
+      { type: 'CAMERA_SHAKE', intensity: 6, durationMs: 420 },
+      { type: 'SFX', sfx: 'alert' },
+      { type: 'DIALOGUE', speaker: 'Chaos - O Deus da Destruicao', text: 'Argh... Malditos mortais! Voces romperam meu corpo fisico, mas minha essencia jamas morrera aqui! Vou me recolher nas fendas e consumir este mundo inteiro!' },
+      { type: 'EMOTE', actorId: 'player', emote: '?', durationMs: 650 },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'Ele... desapareceu na fenda?! Espera ai, a musica de vitoria nao tocou e os creditos nao subiram! Ganhamos ou nao ganhamos?' },
+      { type: 'DIALOGUE', speaker: 'Lyra Arcanista', text: 'A sensacao de vitoria passou rapido demais... Esse silencio no santuario parece estranho. Ele fugiu vivo!' },
+      { type: 'SFX', sfx: 'step' },
+      { type: 'MOVE_ACTOR', actorId: 'final_sage_npc', path: [{ x: 15, y: 12 }, { x: 15, y: 11 }, { x: 15, y: 10 }, { x: 15, y: 9 }], stepMs: 140, dir: 1 },
+      { type: 'EMOTE', actorId: 'final_sage_npc', emote: '!', durationMs: 600 },
+      { type: 'FACE_ACTOR', actorId: 'player', dir: 0 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'HEROIS! SOCORRO! DEU MUITO RUIM LA EM GAIA!!' },
+      { type: 'EMOTE', actorId: 'player', emote: '!', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Velho Sabio?! O que voce esta fazendo dentro da ultima masmorra do jogo?! E o que aconteceu em Gaia?!' },
+      { type: 'CAMERA_SHAKE', intensity: 5, durationMs: 360 },
+      { type: 'DIALOGUE', speaker: 'Velho Sabio', text: 'Gaia inteira foi completamente destruida pelas chamas do Caos! Casas em ruinas, ceu coberto de cinzas... Nao sobrou pedra sobre pedra enquanto voces lutavam aqui!' },
+      { type: 'DIALOGUE', speaker: 'Elira Alquimista', text: 'O que?! Gaia foi destruida?! Mas espera... se Chaos fugiu ferido para onde ele foi parar?!' },
+      { type: 'MOVE_ACTOR', actorId: 'final_king_npc', path: [{ x: 14, y: 11 }, { x: 14, y: 9 }, { x: 15, y: 8 }, { x: 15, y: 7 }], stepMs: 170, dir: 1 },
+      { type: 'DIALOGUE', speaker: 'Rei de Cornelia', text: 'Jovens herois! Eu vim as pressas pela ponte dimensional ao ouvir que o templo estava desabando! Voces estao bem?!' },
+      { type: 'EMOTE', actorId: 'player', emote: 'sweat', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Rowan Arqueiro', text: 'Majestade?! Que entrada mais conveniente no meio da sala do chefe final! Espera... tem uma sombra roxa atras do senhor!' },
+      { type: 'CAMERA_SHAKE', intensity: 9, durationMs: 650 },
+      { type: 'SFX', sfx: 'alert' },
+      { type: 'EMOTE', actorId: 'final_king_npc', emote: '!', durationMs: 700 },
+      { type: 'CAMERA_PAN', targetX: 15, targetY: 7, durationMs: 650 },
+      { type: 'DIALOGUE', speaker: 'Chaos Supremo - Rei Possuido', text: 'HAHAHA! O receptaculo perfeito veio andando ate mim! Enquanto lamentavam a destruicao de Gaia, tomei o corpo do Rei de Cornelia! Agora enfrentem a forma absoluta do Caos!' },
+      { type: 'CAMERA_RESET', durationMs: 550 },
+      { type: 'DIALOGUE', speaker: 'Caelen Guardiao', text: 'Ele possuiu o proprio Rei! Preparem todas as armas e magias, esta e a batalha final de verdade!' }
     ]
   }
 };

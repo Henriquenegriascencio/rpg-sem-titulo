@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { GameState, GamePhase, Player, Enemy, CombatUnit, EnemyType, MapId, Hero, Cutscene, Weapon, EquipmentItem, HeroEquipment } from './types';
 import { GameStateProvider } from './context/GameStateContext';
 import { MAPS, WEAPONS, ITEMS, ENEMY_TEMPLATES, BOSS, GET_DUNGEON_BOSS, getDungeonMiniBoss, generateCombatEnemies, CHESTS_DATA, CUTSCENES_DATA, normalizeItem } from './constants';
-import { findStairTransition, isDungeonBossFloor, isDungeonMiniBossFloor, getDungeonEntranceSpawn, getDungeonSafeFloorSpawn } from './data/dungeons';
+import { findStairTransition, isDungeonBossFloor, isDungeonMiniBossFloor, getDungeonEntranceSpawn, getDungeonSafeFloorSpawn, getDungeonExtraBosses, CHAOS_PHASE2_POSSESSED_KING } from './data/dungeons';
 import { Exploration } from './components/Exploration';
 import { Combat } from './components/Combat';
 import { Shop } from './components/Shop';
@@ -77,6 +77,19 @@ function AppContent() {
   const [cutsceneStepIndex, setCutsceneStepIndex] = useState<number>(0);
   const [dialogPositionHint, setDialogPositionHint] = useState<'top' | 'bottom'>('bottom');
   const [treasureModal, setTreasureModal] = useState<{ title: string; message: string } | null>(null);
+  const [fieldToast, setFieldToast] = useState<{ title: string; text: string } | null>(null);
+  const fieldToastTimerRef = useRef<number | null>(null);
+
+  const showFieldToast = (title: string, text: string) => {
+    if (fieldToastTimerRef.current !== null) {
+      window.clearTimeout(fieldToastTimerRef.current);
+    }
+    setFieldToast({ title, text });
+    fieldToastTimerRef.current = window.setTimeout(() => {
+      setFieldToast(null);
+      fieldToastTimerRef.current = null;
+    }, 3400);
+  };
 
   // Map Transition State
   const [transitionInfo, setTransitionInfo] = useState<{ isVisible: boolean; label?: string; subtitle?: string }>({ isVisible: false });
@@ -282,7 +295,7 @@ function AppContent() {
         } else if (validMapId.startsWith('DUNGEON_')) {
           const safeFloorSpawn = getDungeonSafeFloorSpawn(validMapId);
           const tile = currentMap[posY]?.[posX];
-          if (tile === 'W' || tile === 'M' || tile === '~' || tile === 'L' || !tile || posY >= currentMap.length || posX >= (currentMap[posY]?.length || currentMap[0]?.length || 0)) {
+          if (tile === 'W' || tile === 'M' || tile === '~' || tile === 'L' || tile === 'I' || tile === 'H' || tile === 'N' || tile === 'G' || !tile || posY >= currentMap.length || posX >= (currentMap[posY]?.length || currentMap[0]?.length || 0)) {
             posX = safeFloorSpawn.x;
             posY = safeFloorSpawn.y;
           }
@@ -340,6 +353,10 @@ function AppContent() {
               ? { ...a, x: 8, y: 7 }
               : a.id === 'Fogo' && a.mapId === 'DUNGEON_FOGO_4'
               ? { ...a, x: 14, y: 7 }
+              : a.id === 'Agua' && a.mapId === 'DUNGEON_AGUA_6'
+              ? { ...a, x: 16, y: 9 }
+              : a.id === 'Ar' && a.mapId === 'DUNGEON_AR_6'
+              ? { ...a, x: 13, y: 8 }
               : a
           );
         setArtifacts(groundArtifacts);
@@ -575,11 +592,30 @@ function AppContent() {
             extraStoryFlags['cornelia_king_rewarded'] = true;
             extraStoryFlags['cornelia_bridge_unlocked'] = true;
             extraStoryFlags['map_unlocked'] = true;
+          } else if (cutsceneId === 'pravoca_arrival') {
+            extraStoryFlags['desafio_sage_joined'] = true;
+          } else if (cutsceneId === 'desafio_secret_gate') {
+            extraStoryFlags['desafio_gate_opened'] = true;
+          } else if (cutsceneId === 'desafio_boss_victory_sage') {
+            extraStoryFlags['desafio_sage_left'] = true;
+          } else if (cutsceneId === 'chaos_phase1_escape') {
+            extraStoryFlags['gaia_destroyed'] = true;
           }
 
           setPlayer(curr => ({
             ...curr,
-            party: updatedParty,
+            party: cutsceneId === 'chaos_phase1_escape'
+              ? curr.party.map(hero => ({
+                  ...hero,
+                  stats: {
+                    ...hero.stats,
+                    hp: hero.stats.maxHp,
+                    mp: hero.stats.maxMp,
+                    sp: Math.max(hero.stats.sp || 0, 50)
+                  },
+                  debuffs: []
+                }))
+              : (updatedParty === player.party ? curr.party : updatedParty),
             storyFlags: { ...(curr.storyFlags || {}), ...extraStoryFlags }
           }));
           setActiveCutscene(null);
@@ -624,6 +660,20 @@ function AppContent() {
               title: 'PONTE REAL E MAPA OBTIDOS!',
               message: 'O Rei ordenou abaixar a Ponte Real apos a Caverna do Preludio e entregou o Mapa Oficial de Eldoria! O minimapa translucido ficara visivel no canto da tela para se localizar rumo a Pravoca!'
             });
+          } else if (cutsceneId === 'pravoca_arrival') {
+            soundFX.playSelect();
+            showFieldToast('VELHO SABIO JUNTOU-SE', 'Ele acompanha o grupo ate a Dungeon do Desafio para avisar sobre armadilhas.');
+          } else if (cutsceneId === 'desafio_boss_victory_sage') {
+            soundFX.playSave();
+            showFieldToast('4 DUNGEONS ELEMENTAIS ABERTAS', 'O Velho Sabio partiu! Os templos de Terra, Fogo, Agua e Ar aguardam os herois.');
+          } else if (cutsceneId === 'chaos_phase1_escape') {
+            soundFX.playBattleStart();
+            const phase2Encounter = generateCombatEnemies('DUNGEON_FINAL_5', updatedParty, true, CHAOS_PHASE2_POSSESSED_KING);
+            setCombatEnemies(phase2Encounter);
+            setGameState('ENCOUNTER_TRANSITION');
+            setTimeout(() => {
+              setGameState('COMBAT');
+            }, 850);
           }
         }
       });
@@ -725,6 +775,19 @@ function AppContent() {
         triggerCutscene('intro_world');
       } else if (mapId === 'TOWN_CORNELIA' && !player.storyFlags?.['cornelia_arrival']) {
         triggerCutscene('cornelia_arrival');
+      } else if (mapId === 'TOWN_PRAVOCA' && !player.storyFlags?.['pravoca_arrival']) {
+        triggerCutscene('pravoca_arrival');
+      } else if (mapId === 'DUNGEON_DESAFIO_1' && !player.storyFlags?.['enter_desafio']) {
+        triggerCutscene('enter_desafio');
+      } else if (mapId === 'DUNGEON_DESAFIO_2' && !player.storyFlags?.['desafio_prison_arrival']) {
+        triggerCutscene('desafio_prison_arrival');
+      } else if (
+        mapId === 'DUNGEON_DESAFIO_3' &&
+        player.storyFlags?.['boss_desafio_defeated'] &&
+        player.storyFlags?.['desafio_sage_joined'] &&
+        !player.storyFlags?.['desafio_boss_victory_sage']
+      ) {
+        triggerCutscene('desafio_boss_victory_sage');
       } else if (mapId === 'INTERIOR_CORNELIA_CASTLE' && player.storyFlags?.['boss_preludio_defeated'] && !player.storyFlags?.['cornelia_king_rewarded']) {
         triggerCutscene('cornelia_king_victory');
       } else if (mapId === 'INTERIOR_CORNELIA_CASTLE' && !player.storyFlags?.['cornelia_castle_audience'] && !player.storyFlags?.['boss_preludio_defeated']) {
@@ -760,33 +823,47 @@ function AppContent() {
 
     // Check for boss on this floor
     if (isDungeonBossFloor(mId)) {
-      const boss = GET_DUNGEON_BOSS(mId);
-      if (boss) {
-        let isBossDefeated = !!(
-          p.storyFlags?.[`${boss.id}_defeated`] ||
-          p.storyFlags?.[`${mId}_boss_defeated`] ||
-          p.storyFlags?.[`${mId}_defeated`]
-        );
-        if (mId === 'DUNGEON_PRELUDIO_3' && (p.storyFlags?.['boss_preludio_defeated'] || p.storyFlags?.['boss_preludio'])) {
-          isBossDefeated = true;
-        } else if (mId === 'DUNGEON_DESAFIO_3' && (p.storyFlags?.['cidadela_desafios_defeated'] || p.storyFlags?.['boss_desafio_defeated'])) {
-          isBossDefeated = true;
-        } else if (mId === 'DUNGEON_TERRA_3' && (p.artifacts?.includes('Terra') || p.storyFlags?.['boss_terra_defeated'])) {
-          isBossDefeated = true;
-        } else if (mId === 'DUNGEON_FOGO_4' && (p.artifacts?.includes('Fogo') || p.storyFlags?.['boss_fogo_defeated'])) {
-          isBossDefeated = true;
-        } else if (mId === 'DUNGEON_AGUA_6' && (p.artifacts?.includes('Agua') || p.storyFlags?.['boss_agua_defeated'])) {
-          isBossDefeated = true;
-        } else if (mId === 'DUNGEON_AR_6' && (p.artifacts?.includes('Ar') || p.storyFlags?.['boss_ar_defeated'])) {
-          isBossDefeated = true;
-        } else if (mId === 'DUNGEON_FINAL_3' && (p.storyFlags?.['boss_chaos_defeated'] || p.storyFlags?.['chaos_defeated'] || p.storyFlags?.['boss_final_defeated'])) {
-          isBossDefeated = true;
+      if (mId === 'DUNGEON_FINAL_5') {
+        if (!p.storyFlags?.['boss_final_defeated']) {
+          const phase1Boss = GET_DUNGEON_BOSS(mId);
+          if (phase1Boss) newEnemies.push(phase1Boss);
+        } else if (!p.storyFlags?.['boss_chaos_defeated'] && !p.storyFlags?.['chaos_defeated']) {
+          newEnemies.push(CHAOS_PHASE2_POSSESSED_KING);
         }
+      } else {
+        const boss = GET_DUNGEON_BOSS(mId);
+        if (boss) {
+          let isBossDefeated = !!(
+            p.storyFlags?.[`${boss.id}_defeated`] ||
+            p.storyFlags?.[`${mId}_boss_defeated`] ||
+            (mId !== 'DUNGEON_FINAL_2' && mId !== 'DUNGEON_FINAL_3' && p.storyFlags?.[`${mId}_defeated`])
+          );
+          if (mId === 'DUNGEON_PRELUDIO_3' && (p.storyFlags?.['boss_preludio_defeated'] || p.storyFlags?.['boss_preludio'])) {
+            isBossDefeated = true;
+          } else if (mId === 'DUNGEON_DESAFIO_3' && (p.storyFlags?.['cidadela_desafios_defeated'] || p.storyFlags?.['boss_desafio_defeated'])) {
+            isBossDefeated = true;
+          } else if (mId === 'DUNGEON_TERRA_3' && (p.artifacts?.includes('Terra') || p.storyFlags?.['boss_terra_defeated'])) {
+            isBossDefeated = true;
+          } else if (mId === 'DUNGEON_FOGO_4' && (p.artifacts?.includes('Fogo') || p.storyFlags?.['boss_fogo_defeated'])) {
+            isBossDefeated = true;
+          } else if (mId === 'DUNGEON_AGUA_6' && (p.artifacts?.includes('Agua') || p.storyFlags?.['boss_agua_defeated'])) {
+            isBossDefeated = true;
+          } else if (mId === 'DUNGEON_AR_6' && (p.artifacts?.includes('Ar') || p.storyFlags?.['boss_ar_defeated'])) {
+            isBossDefeated = true;
+          }
 
-        if (!isBossDefeated) {
-          newEnemies.push(boss);
+          if (!isBossDefeated) {
+            newEnemies.push(boss);
+          }
         }
       }
+
+      const extraBosses = getDungeonExtraBosses(mId);
+      extraBosses.forEach(eb => {
+        if (!p.storyFlags?.[`${eb.id}_defeated`]) {
+          newEnemies.push(eb);
+        }
+      });
     } else if (mId.startsWith('TOWN_') || mId.startsWith('INTERIOR_')) {
       newEnemies = [];
     }
@@ -820,8 +897,8 @@ function AppContent() {
     setArtifacts([
       { id: 'Terra', mapId: 'DUNGEON_TERRA_3', x: 8, y: 7, emoji: '' },
       { id: 'Fogo', mapId: 'DUNGEON_FOGO_4', x: 14, y: 7, emoji: '' },
-      { id: 'Agua', mapId: 'DUNGEON_AGUA_6', x: 8, y: 8, emoji: '' },
-      { id: 'Ar', mapId: 'DUNGEON_AR_6', x: 8, y: 8, emoji: '' }
+      { id: 'Agua', mapId: 'DUNGEON_AGUA_6', x: 16, y: 9, emoji: '' },
+      { id: 'Ar', mapId: 'DUNGEON_AR_6', x: 13, y: 8, emoji: '' }
     ]);
     
     spawnForMap('FOREST_PROLOGUE');
@@ -1136,7 +1213,111 @@ function AppContent() {
       }
     }
 
-    // 3. Dungeon Stairs Interaction (Facing stairs)
+    // 3. Dungeon Healing Crystals ('N'), Colosseum Gate, Secret Prison & Templo do Caos Gates ('G', 'I')
+    if (mapId.startsWith('DUNGEON_') && tile === 'N') {
+      soundFX.playMenuHeal();
+      setPlayer(prev => ({
+        ...prev,
+        party: prev.party.map(hero => ({
+          ...hero,
+          stats: {
+            ...hero.stats,
+            hp: hero.stats.maxHp,
+            mp: hero.stats.maxMp,
+            sp: Math.max(hero.stats.sp || 0, 25)
+          },
+          debuffs: []
+        }))
+      }));
+      setTreasureModal({
+        title: 'CRISTAL DE CURA ANCESTRAL',
+        message: 'Uma luz sagrada envolveu o grupo! HP, MP e condicoes negativas de todos os herois foram completamente restaurados.'
+      });
+      return;
+    }
+
+    if (mapId === 'DUNGEON_DESAFIO_1' && tile === 'G' && !player.storyFlags?.['desafio_gate_opened']) {
+      if (!player.storyFlags?.['mini_boss_desafio_defeated']) {
+        soundFX.playCancel();
+        setTreasureModal({
+          title: 'PORTAO DO COLISEU TRANCADO',
+          message: 'O grande portao norte do Coliseu esta selado por magia dos campeoes. Derrote o Campeao do Coliseu no centro da arena primeiro!'
+        });
+        return;
+      }
+      triggerCutscene('desafio_secret_gate');
+      return;
+    }
+    if ((mapId === 'DUNGEON_DESAFIO_2' || mapId === 'DUNGEON_DESAFIO_3' || mapId === 'DUNGEON_FINAL_1' || (mapId === 'DUNGEON_FINAL_4' && targetY >= 8)) && tile === 'G') {
+      const gateFlag = `prison_gate_${mapId}_${targetX}_${targetY}`;
+      if (!player.storyFlags?.[gateFlag]) {
+        soundFX.playDoor();
+        setPlayer(prev => ({
+          ...prev,
+          storyFlags: { ...(prev.storyFlags || {}), [gateFlag]: true }
+        }));
+        showFieldToast('PORTAO DA CELA ABERTO', 'As grades de ferro enferrujadas abriram com um rangido.');
+        return;
+      }
+    }
+    if (mapId === 'DUNGEON_FINAL_2' && tile === 'G' && !player.storyFlags?.['final2_gate_opened']) {
+      if (!player.storyFlags?.['rematch_boss_terra_defeated'] || !player.storyFlags?.['rematch_boss_fogo_defeated']) {
+        soundFX.playCancel();
+        setTreasureModal({
+          title: 'PORTAO ELEMENTAL SELADO',
+          message: 'O selo de Terra e Fogo mantem esta passagem fechada! Derrote Lich Supremo e Marilith Suprema nas camaras ao norte primeiro.'
+        });
+        return;
+      }
+      soundFX.playDoor();
+      setPlayer(prev => ({
+        ...prev,
+        storyFlags: { ...(prev.storyFlags || {}), final2_gate_opened: true }
+      }));
+      showFieldToast('SELO DE TERRA E FOGO QUEBRADO', 'O portao para a escadaria inferior foi destrancado.');
+      return;
+    }
+    if (mapId === 'DUNGEON_FINAL_3' && tile === 'G' && !player.storyFlags?.['final3_gate_opened']) {
+      if (!player.storyFlags?.['rematch_boss_agua_defeated'] || !player.storyFlags?.['rematch_boss_ar_defeated']) {
+        soundFX.playCancel();
+        setTreasureModal({
+          title: 'PORTAO ELEMENTAL SELADO',
+          message: 'O selo de Agua e Ar bloqueia a descida! Derrote Kraken Supremo e Tiamat Suprema nesta area primeiro.'
+        });
+        return;
+      }
+      soundFX.playDoor();
+      setPlayer(prev => ({
+        ...prev,
+        storyFlags: { ...(prev.storyFlags || {}), final3_gate_opened: true }
+      }));
+      showFieldToast('SELO DE AGUA E AR QUEBRADO', 'O portao para a Ponte dos Seis Ecos foi aberto.');
+      return;
+    }
+    if (mapId === 'DUNGEON_FINAL_4' && targetY <= 7 && tile === 'G' && !player.storyFlags?.['final4_gate_opened']) {
+      if (!player.storyFlags?.['mini_boss_final_defeated']) {
+        soundFX.playCancel();
+        setTreasureModal({
+          title: 'PORTAO DO TRONO SELADO',
+          message: 'O Arauto do Apocalipse guarda o selo final! Derrote-o antes de abrir o caminho ao Trono Primordial de Chaos.'
+        });
+        return;
+      }
+      soundFX.playDoor();
+      setPlayer(prev => ({
+        ...prev,
+        storyFlags: { ...(prev.storyFlags || {}), final4_gate_opened: true }
+      }));
+      showFieldToast('UMBRAL DO TRONO LIBERADO', 'As portas do Trono Primordial se abriram. Prepare-se para enfrentar Chaos!');
+      return;
+    }
+    if ((mapId.startsWith('DUNGEON_DESAFIO') || mapId === 'DUNGEON_FINAL_1') && tile === 'I') {
+      soundFX.playCursor();
+      showFieldToast('GRADES DE FERRO', 'Celas antigas escondidas sob o Coliseu. Procure o portao com cadeado para entrar.');
+      return;
+    }
+
+    // 3b. Dungeon Stairs Interaction (Facing stairs)
     if (tile === '>' || (tile === '<' && !mapId.startsWith('INTERIOR_') && !mapId.startsWith('TOWN_'))) {
       const stairTrans = findStairTransition(mapId, tile as ('>' | '<'), targetX, targetY);
       if (stairTrans) {
@@ -1319,7 +1500,38 @@ function AppContent() {
           return prev;
         }
       } else {
-        if (tile === 'M' || tile === '~' || tile === 'W' || tile === 'P' || tile === 'E' || tile === 'I' || tile === 'H' || tile === 'L' || (mapId === 'FOREST_PROLOGUE' && tile === 'T')) {
+        if (mapId === 'DUNGEON_DESAFIO_1' && tile === 'G' && !prev.storyFlags?.['desafio_gate_opened']) {
+          return prev;
+        }
+        if ((mapId === 'DUNGEON_DESAFIO_2' || mapId === 'DUNGEON_DESAFIO_3' || mapId === 'DUNGEON_FINAL_1') && tile === 'G' && !prev.storyFlags?.[`prison_gate_${mapId}_${newX}_${newY}`]) {
+          return prev;
+        }
+        if (mapId === 'DUNGEON_FINAL_2' && tile === 'G' && !prev.storyFlags?.['final2_gate_opened']) {
+          return prev;
+        }
+        if (mapId === 'DUNGEON_FINAL_3' && tile === 'G' && !prev.storyFlags?.['final3_gate_opened']) {
+          return prev;
+        }
+        if (mapId === 'DUNGEON_FINAL_4' && tile === 'G') {
+          if (newY <= 7 && !prev.storyFlags?.['final4_gate_opened']) {
+            return prev;
+          }
+          if (newY >= 8 && !prev.storyFlags?.[`prison_gate_${mapId}_${newX}_${newY}`]) {
+            return prev;
+          }
+        }
+        if (
+          tile === 'M' ||
+          tile === '~' ||
+          tile === 'W' ||
+          tile === 'P' ||
+          tile === 'E' ||
+          tile === 'I' ||
+          tile === 'H' ||
+          tile === 'L' ||
+          (mapId.startsWith('DUNGEON_') && tile === 'N') ||
+          (mapId === 'FOREST_PROLOGUE' && tile === 'T')
+        ) {
           return prev;
         }
       }
@@ -1427,10 +1639,17 @@ function AppContent() {
          triggerCutscene('enter_preludio');
          return prev;
       } else if (tile === '6') {
+         if (!prev.storyFlags?.['pravoca_arrival'] && !prev.storyFlags?.['desafio_sage_joined'] && !prev.storyFlags?.['cidadela_desafios_defeated']) {
+           soundFX.playCancel();
+           setTreasureModal({
+             title: 'COLISEU FECHADO',
+             message: 'Os portoes da Dungeon do Desafio estao fechados no momento! Visite primeiro a Cidade de Pravoca ao leste e ouca o Velho Sabio amigo do Rei.'
+           });
+           return prev;
+         }
          setOverworldPos({ x: prev.x, y: prev.y });
          const spawn = getDungeonEntranceSpawn('DUNGEON_DESAFIO_1');
          changeMap('DUNGEON_DESAFIO_1', spawn.x, spawn.y, 'stairs');
-         triggerCutscene('enter_desafio');
          return prev;
       } else if (tile === '1') {
          if (!prev.storyFlags?.['boss_preludio_defeated']) {
@@ -1560,6 +1779,27 @@ function AppContent() {
         }
       }
 
+      // Secret Prison Floor Traps ('S') in Dungeon do Desafio & Templo do Caos Vestibulo
+      let nextStoryFlags = prev.storyFlags;
+      let nextParty = prev.party;
+      if ((mapId.startsWith('DUNGEON_DESAFIO') || mapId === 'DUNGEON_FINAL_1') && tile === 'S') {
+        const trapFlag = `trap_disarmed_${mapId}_${newX}_${newY}`;
+        if (!prev.storyFlags?.[trapFlag]) {
+          nextStoryFlags = { ...(prev.storyFlags || {}), [trapFlag]: true };
+          if (prev.storyFlags?.['desafio_sage_joined'] && !prev.storyFlags?.['desafio_sage_left']) {
+            soundFX.playSelect();
+            showFieldToast('VELHO SABIO DESARMOU ARMADILHA', 'Cuidado com o piso! Desativei os espinhos ocultos a tempo.');
+          } else {
+            soundFX.playAttack();
+            nextParty = prev.party.map(h => ({
+              ...h,
+              stats: { ...h.stats, hp: Math.max(1, h.stats.hp - 12) }
+            }));
+            showFieldToast('ARMADILHA DE ESPINHOS', 'A equipe sofreu 12 de dano ao pisar na placa oculta.');
+          }
+        }
+      }
+
       // Auto-pickup artifacts
       const foundArtifact = artifacts.find(a => a.mapId === mapId && a.x === newX && a.y === newY);
       if (foundArtifact) {
@@ -1568,7 +1808,7 @@ function AppContent() {
          setArtifacts(curr => curr.filter(a => a.id !== foundArtifact.id));
       }
 
-      return { ...prev, x: newX, y: newY };
+      return { ...prev, x: newX, y: newY, party: nextParty, storyFlags: nextStoryFlags };
     });
   };
 
@@ -1596,7 +1836,7 @@ function AppContent() {
         if (defeatedBoss.id === 'boss_chaos' || defeatedBoss.id === 'boss') {
            setPlayer(p => ({
               ...p,
-              storyFlags: { ...(p.storyFlags || {}), 'boss_chaos_defeated': true, 'chaos_defeated': true }
+              storyFlags: { ...(p.storyFlags || {}), 'boss_chaos_defeated': true, 'chaos_defeated': true, 'gaia_destroyed': false }
            }));
            setGameState('VICTORY');
            return;
@@ -1610,8 +1850,8 @@ function AppContent() {
         } else if (defeatedBoss.id === 'mini_boss_desafio') {
            soundFX.playSave();
            setTreasureModal({
-              title: 'DUELISTA DERROTADO!',
-              message: 'Voce venceu o Duelista Fantasma! A passagem para a Arena dos Campeoes na Cidadela dos Desafios esta livre!'
+              title: 'CAMPEAO DO COLISEU DERROTADO!',
+              message: 'Voce venceu o Campeao do Coliseu! Verifique e abra o grande portao norte da arena para descobrir o que o Coliseu esconde!'
            });
         } else if (defeatedBoss.id === 'boss_preludio') {
            setTreasureModal({
@@ -1666,11 +1906,23 @@ function AppContent() {
               title: 'VENTO TEMPESTUOSO DERROTADO',
               message: 'Voce dissipou o Vento Tempestuoso! O pinaculo celeste de Tiamat esta ao seu alcance!'
            });
+        } else if (defeatedBoss.id === 'rematch_boss_terra') {
+           soundFX.playSave();
+           showFieldToast('LICH SUPREMO DERROTADO', 'O Eco da Terra foi dissipado dentro do Templo do Caos!');
+        } else if (defeatedBoss.id === 'rematch_boss_fogo') {
+           soundFX.playSave();
+           showFieldToast('MARILITH SUPREMA DERROTADA', 'O Eco do Fogo foi extinto dentro do Templo do Caos!');
+        } else if (defeatedBoss.id === 'rematch_boss_agua') {
+           soundFX.playSave();
+           showFieldToast('KRAKEN SUPREMO DERROTADO', 'O Eco da Agua foi silenciado nas profundezas do Caos!');
+        } else if (defeatedBoss.id === 'rematch_boss_ar') {
+           soundFX.playSave();
+           showFieldToast('TIAMAT SUPREMA DERROTADA', 'O Eco do Ar foi derrotado! Abra o selo para continuar.');
         } else if (defeatedBoss.id === 'mini_boss_final') {
            soundFX.playSave();
            setTreasureModal({
               title: 'ARAUTO DO APOCALIPSE DERROTADO',
-              message: 'Voce destruiu o Arauto do Apocalipse! O trono primordial de Chaos no Santuario Supremo esta acessivel!'
+              message: 'Voce destruiu o Arauto do Apocalipse! Abra o portao norte para acessar o Trono Primordial de Chaos!'
            });
         } else if (defeatedBoss.id === 'boss_ar') {
            setArtifacts(curr => curr.filter(a => a.id !== 'Ar'));
@@ -1688,12 +1940,15 @@ function AppContent() {
 
         if (defeatedBoss) {
            currentStoryFlags[`${defeatedBoss.id}_defeated`] = true;
-           currentStoryFlags[`${mapId}_defeated`] = true;
+           if (mapId !== 'DUNGEON_FINAL_2' && mapId !== 'DUNGEON_FINAL_3') {
+              currentStoryFlags[`${mapId}_defeated`] = true;
+           }
            if (defeatedBoss.id === 'mini_boss_preludio') {
               currentStoryFlags['mini_boss_preludio_defeated'] = true;
               currentStoryFlags['DUNGEON_PRELUDIO_2_mini_boss_defeated'] = true;
            } else if (defeatedBoss.id === 'mini_boss_desafio') {
               currentStoryFlags['mini_boss_desafio_defeated'] = true;
+              currentStoryFlags['DUNGEON_DESAFIO_1_mini_boss_defeated'] = true;
               currentStoryFlags['DUNGEON_DESAFIO_2_mini_boss_defeated'] = true;
            } else if (defeatedBoss.id === 'mini_boss_terra') {
               currentStoryFlags['mini_boss_terra_defeated'] = true;
@@ -1709,7 +1964,15 @@ function AppContent() {
               currentStoryFlags['DUNGEON_AR_5_mini_boss_defeated'] = true;
            } else if (defeatedBoss.id === 'mini_boss_final') {
               currentStoryFlags['mini_boss_final_defeated'] = true;
-              currentStoryFlags['DUNGEON_FINAL_2_mini_boss_defeated'] = true;
+              currentStoryFlags['DUNGEON_FINAL_4_mini_boss_defeated'] = true;
+           } else if (defeatedBoss.id === 'rematch_boss_terra') {
+              currentStoryFlags['rematch_boss_terra_defeated'] = true;
+           } else if (defeatedBoss.id === 'rematch_boss_fogo') {
+              currentStoryFlags['rematch_boss_fogo_defeated'] = true;
+           } else if (defeatedBoss.id === 'rematch_boss_agua') {
+              currentStoryFlags['rematch_boss_agua_defeated'] = true;
+           } else if (defeatedBoss.id === 'rematch_boss_ar') {
+              currentStoryFlags['rematch_boss_ar_defeated'] = true;
            } else if (defeatedBoss.id === 'boss_preludio') {
               currentStoryFlags['boss_preludio_defeated'] = true;
               currentStoryFlags['boss_preludio'] = true;
@@ -1735,11 +1998,16 @@ function AppContent() {
               currentStoryFlags['boss_ar_defeated'] = true;
               currentStoryFlags['DUNGEON_AR_6_boss_defeated'] = true;
               if (!currentArtifacts.includes('Ar')) currentArtifacts.push('Ar');
-           } else if (defeatedBoss.id === 'boss_final' || defeatedBoss.id === 'boss_chaos' || defeatedBoss.id === 'boss') {
+           } else if (defeatedBoss.id === 'boss_final') {
+              currentStoryFlags['boss_final_defeated'] = true;
+              currentStoryFlags['gaia_destroyed'] = true;
+              currentStoryFlags['DUNGEON_FINAL_5_boss_defeated'] = true;
+           } else if (defeatedBoss.id === 'boss_chaos' || defeatedBoss.id === 'boss') {
               currentStoryFlags['boss_chaos_defeated'] = true;
               currentStoryFlags['chaos_defeated'] = true;
+              currentStoryFlags['gaia_destroyed'] = false;
               currentStoryFlags['boss_final_defeated'] = true;
-              currentStoryFlags['DUNGEON_FINAL_3_boss_defeated'] = true;
+              currentStoryFlags['DUNGEON_FINAL_5_boss_defeated'] = true;
            }
         }
 
@@ -1925,6 +2193,10 @@ function AppContent() {
        setTimeout(() => {
          triggerCutscene('forest_victory');
        }, 300);
+     } else if (defeatedBoss?.id === 'boss_final') {
+       setTimeout(() => {
+         triggerCutscene('chaos_phase1_escape');
+       }, 320);
      }
   };
 
@@ -2511,6 +2783,12 @@ function AppContent() {
           className="absolute inset-0 flex items-center justify-center overflow-hidden origin-center"
         >
          {saveMessage && !activeCutscene && <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-yellow-400 text-black font-black uppercase px-5 py-2.5 rounded-lg border-2 border-white shadow-[0_0_20px_rgba(234,179,8,0.8)] z-50 text-xs sm:text-sm tracking-wider">{saveMessage}</div>}
+         {fieldToast && !activeCutscene && !treasureModal && (
+           <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md border-2 border-amber-300/90 bg-gradient-to-b from-[#0f174d] to-[#040822] px-4 py-2.5 shadow-[0_4px_18px_rgba(0,0,0,0.8)]">
+             <div className="text-[11px] font-mono font-black uppercase tracking-wider text-amber-300">{fieldToast.title}</div>
+             <div className="text-xs font-mono text-slate-100 leading-snug mt-0.5">{fieldToast.text}</div>
+           </div>
+         )}
          <Exploration 
            mapId={mapId}
            player={player} 

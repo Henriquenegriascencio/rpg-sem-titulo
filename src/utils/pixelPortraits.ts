@@ -1832,6 +1832,26 @@ export function getEnemyPortraitUrl(enemyType: string): string {
         }
       );
 
+    case 'boss_chaos':
+      return renderPortraitComposite(
+        cacheKey,
+        (ctx) => drawDitheredBackdrop(ctx, '#1b072e', '#450a0a', '#7f1d1d', '#a855f7', '#facc15'),
+        (p) => {
+          p.rect(6, 29, 28, 11, '#7f1d1d');
+          p.hline(10, 29, 30, '#facc15');
+          p.tri(10, 12, 7, 2, 16, 10, '#a855f7');
+          p.tri(30, 12, 33, 2, 24, 10, '#a855f7');
+          p.rect(12, 8, 16, 4, '#facc15');
+          p.px(20, 7, '#ef4444');
+          p.ellipse(20, 21, 9, 9.5, '#312e81');
+          p.rect(14, 18, 4, 2, '#ef4444');
+          p.px(15, 18, '#fef08a');
+          p.rect(22, 18, 4, 2, '#ef4444');
+          p.px(23, 18, '#fef08a');
+          p.disc(20, 34, 3, '#ef4444');
+        }
+      );
+
     case 'boss_final':
     case 'boss':
     default:

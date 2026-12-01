@@ -137,8 +137,9 @@ export const Exploration: React.FC<ExplorationProps> = ({
   const stepTargetPosRef = useRef<{ x: number; y: number }>({ x: player.x, y: player.y });
   const leaderDirRef = useRef<FacingDir>(0);
 
-  // Trail history for 4-member caterpillar followers
+  // Trail history for up to 5 caterpillar followers (4 heroes + temporary Velho Sabio)
   const trailRef = useRef<TrailNode[]>([
+    { x: player.x, y: player.y, dir: 0 },
     { x: player.x, y: player.y, dir: 0 },
     { x: player.x, y: player.y, dir: 0 },
     { x: player.x, y: player.y, dir: 0 },
@@ -147,6 +148,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
 
   // Current interpolated visual positions for camera and rendering
   const visualPositionsRef = useRef<Array<{ x: number; y: number; dir: FacingDir }>>([
+    { x: player.x, y: player.y, dir: 0 },
     { x: player.x, y: player.y, dir: 0 },
     { x: player.x, y: player.y, dir: 0 },
     { x: player.x, y: player.y, dir: 0 },
@@ -330,7 +332,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
     }
 
     const rawNpcs = TOWN_CONFIGS[mapId]?.npcs || [];
-    npcsRef.current = rawNpcs.map((n) => {
+    const mappedNpcs: DynamicNPC[] = rawNpcs.map((n) => {
       const pRange = n.patrolRange ?? 2;
       const minX = n.minX !== undefined ? n.minX : Math.max(1, n.x - pRange);
       const maxX = n.maxX !== undefined ? n.maxX : n.x + pRange;
@@ -366,7 +368,137 @@ export const Exploration: React.FC<ExplorationProps> = ({
         patrolRange: pRange,
       };
     });
-  }, [mapId, player.party.length, player.reserveParty]);
+
+    if (
+      mapId === 'TOWN_PRAVOCA' &&
+      (!player.storyFlags?.['pravoca_arrival'] || activeCutscene?.id === 'pravoca_arrival')
+    ) {
+      mappedNpcs.push({
+        id: 'pravoca_royal_sage',
+        name: 'Velho Sabio',
+        role: 'Amigo do Rei de Cornelia',
+        dialogue: ['A Dungeon do Desafio guarda um poder incompreensivel!'],
+        spriteType: 'ELDER',
+        movementType: 'STATIONARY',
+        facingDir: 0,
+        x: 15,
+        y: 12,
+        visualX: 15,
+        visualY: 12,
+        startX: 15,
+        startY: 12,
+        targetX: 15,
+        targetY: 12,
+        isMoving: false,
+        moveStartTime: 0,
+        moveDuration: 420,
+        nextActionTime: performance.now() + 99999,
+        patrolDir: 1,
+        minX: 15,
+        maxX: 15,
+        minY: 12,
+        maxY: 15,
+        patrolRange: 0,
+      });
+    }
+
+    if (
+      mapId === 'DUNGEON_DESAFIO_3' &&
+      activeCutscene?.id === 'desafio_boss_victory_sage'
+    ) {
+      mappedNpcs.push({
+        id: 'desafio_sage_npc',
+        name: 'Velho Sabio',
+        role: 'Amigo do Rei de Cornelia',
+        dialogue: ['Fico muito satisfeito por ter ajudado voces!'],
+        spriteType: 'ELDER',
+        movementType: 'STATIONARY',
+        facingDir: 1,
+        x: 15,
+        y: 12,
+        visualX: 15,
+        visualY: 12,
+        startX: 15,
+        startY: 12,
+        targetX: 15,
+        targetY: 12,
+        isMoving: false,
+        moveStartTime: 0,
+        moveDuration: 420,
+        nextActionTime: performance.now() + 99999,
+        patrolDir: 1,
+        minX: 15,
+        maxX: 15,
+        minY: 9,
+        maxY: 15,
+        patrolRange: 0,
+      });
+    }
+
+    if (
+      mapId === 'DUNGEON_FINAL_5' &&
+      activeCutscene?.id === 'chaos_phase1_escape'
+    ) {
+      mappedNpcs.push(
+        {
+          id: 'final_sage_npc',
+          name: 'Velho Sabio',
+          role: 'Mensageiro de Gaia',
+          dialogue: ['HEROIS! SOCORRO! DEU MUITO RUIM LA EM GAIA!!'],
+          spriteType: 'ELDER',
+          movementType: 'STATIONARY',
+          facingDir: 1,
+          x: 15,
+          y: 12,
+          visualX: 15,
+          visualY: 12,
+          startX: 15,
+          startY: 12,
+          targetX: 15,
+          targetY: 12,
+          isMoving: false,
+          moveStartTime: 0,
+          moveDuration: 420,
+          nextActionTime: performance.now() + 99999,
+          patrolDir: 1,
+          minX: 15,
+          maxX: 15,
+          minY: 7,
+          maxY: 15,
+          patrolRange: 0,
+        },
+        {
+          id: 'final_king_npc',
+          name: 'Rei de Cornelia',
+          role: 'Rei de Eldoria',
+          dialogue: ['Jovens herois! Eu vim as pressas!'],
+          spriteType: 'NOBLE',
+          movementType: 'STATIONARY',
+          facingDir: 1,
+          x: 14,
+          y: 11,
+          visualX: 14,
+          visualY: 11,
+          startX: 14,
+          startY: 11,
+          targetX: 14,
+          targetY: 11,
+          isMoving: false,
+          moveStartTime: 0,
+          moveDuration: 420,
+          nextActionTime: performance.now() + 99999,
+          patrolDir: 1,
+          minX: 14,
+          maxX: 15,
+          minY: 6,
+          maxY: 12,
+          patrolRange: 0,
+        }
+      );
+    }
+
+    npcsRef.current = mappedNpcs;
+  }, [mapId, player.party.length, player.reserveParty, activeCutscene?.id, player.storyFlags?.['pravoca_arrival']]);
 
   // Re-sync if map changes or genuine teleport occurs (> 1 tile away and stationary)
   useEffect(() => {
@@ -392,8 +524,10 @@ export const Exploration: React.FC<ExplorationProps> = ({
         { x: player.x, y: player.y, dir: leaderDirRef.current },
         { x: player.x, y: player.y, dir: leaderDirRef.current },
         { x: player.x, y: player.y, dir: leaderDirRef.current },
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
       ];
       visualPositionsRef.current = [
+        { x: player.x, y: player.y, dir: leaderDirRef.current },
         { x: player.x, y: player.y, dir: leaderDirRef.current },
         { x: player.x, y: player.y, dir: leaderDirRef.current },
         { x: player.x, y: player.y, dir: leaderDirRef.current },
@@ -545,8 +679,50 @@ export const Exploration: React.FC<ExplorationProps> = ({
       }
     }
 
-    // Solid obstacles: M (Mountain), ~ (Water), W (Wall), L (Lantern), P/E/I/H (Building walls and roofs)
-    if (tile === 'M' || tile === '~' || tile === 'W' || tile === 'P' || tile === 'E' || tile === 'I' || tile === 'H' || tile === 'L' || (mapId === 'FOREST_PROLOGUE' && tile === 'T')) {
+    // Dungeon do Desafio & Templo do Caos Gates ('G')
+    if (mapId === 'DUNGEON_DESAFIO_1' && tile === 'G') {
+      if (!playerStoryFlagsRef.current?.['desafio_gate_opened']) {
+        return false;
+      }
+    } else if ((mapId === 'DUNGEON_DESAFIO_2' || mapId === 'DUNGEON_DESAFIO_3') && tile === 'G') {
+      if (!playerStoryFlagsRef.current?.[`prison_gate_${mapId}_${x}_${y}`]) {
+        return false;
+      }
+    } else if (mapId === 'DUNGEON_FINAL_1' && tile === 'G') {
+      if (!playerStoryFlagsRef.current?.[`prison_gate_${mapId}_${x}_${y}`]) {
+        return false;
+      }
+    } else if (mapId === 'DUNGEON_FINAL_2' && tile === 'G') {
+      if (!playerStoryFlagsRef.current?.['final2_gate_opened']) {
+        return false;
+      }
+    } else if (mapId === 'DUNGEON_FINAL_3' && tile === 'G') {
+      if (!playerStoryFlagsRef.current?.['final3_gate_opened']) {
+        return false;
+      }
+    } else if (mapId === 'DUNGEON_FINAL_4' && tile === 'G') {
+      if (y <= 7) {
+        if (!playerStoryFlagsRef.current?.['final4_gate_opened']) {
+          return false;
+        }
+      } else if (!playerStoryFlagsRef.current?.[`prison_gate_${mapId}_${x}_${y}`]) {
+        return false;
+      }
+    }
+
+    // Solid obstacles: M (Mountain), ~ (Water/Sky/Void), W (Wall), L (Lantern), P/E/I/H (Building walls / Prison bars / Balustrades), N (Dungeon Healing Crystal)
+    if (
+      tile === 'M' ||
+      tile === '~' ||
+      tile === 'W' ||
+      tile === 'P' ||
+      tile === 'E' ||
+      tile === 'I' ||
+      tile === 'H' ||
+      tile === 'L' ||
+      (mapId.startsWith('DUNGEON_') && tile === 'N') ||
+      (mapId === 'FOREST_PROLOGUE' && tile === 'T')
+    ) {
       return false;
     }
     if (enemies.some(e => e.x === x && e.y === y)) {
@@ -691,6 +867,35 @@ export const Exploration: React.FC<ExplorationProps> = ({
     }
 
     if (mapId.startsWith('DUNGEON_')) {
+      if (t === 'N') {
+        return { label: 'ATIVAR CRISTAL DE CURA', icon: '' };
+      }
+      if (mapId === 'DUNGEON_DESAFIO_1' && t === 'G' && !player.storyFlags?.['desafio_gate_opened']) {
+        return {
+          label: player.storyFlags?.['mini_boss_desafio_defeated'] ? 'ABRIR PORTAO DO COLISEU' : 'EXAMINAR PORTAO TRANCADO',
+          icon: ''
+        };
+      }
+      if ((mapId === 'DUNGEON_DESAFIO_2' || mapId === 'DUNGEON_DESAFIO_3') && t === 'G' && !player.storyFlags?.[`prison_gate_${mapId}_${facingX}_${facingY}`]) {
+        return { label: 'ABRIR PORTAO DA CELA', icon: '' };
+      }
+      if ((mapId === 'DUNGEON_FINAL_1' || (mapId === 'DUNGEON_FINAL_4' && facingY >= 8)) && t === 'G' && !player.storyFlags?.[`prison_gate_${mapId}_${facingX}_${facingY}`]) {
+        return { label: 'ABRIR PORTAO DA CELA', icon: '' };
+      }
+      if (mapId === 'DUNGEON_FINAL_2' && t === 'G' && !player.storyFlags?.['final2_gate_opened']) {
+        const bothDefeated = player.storyFlags?.['rematch_boss_terra_defeated'] && player.storyFlags?.['rematch_boss_fogo_defeated'];
+        return { label: bothDefeated ? 'ABRIR PORTAO DO SELO' : 'EXAMINAR PORTAO SELADO', icon: '' };
+      }
+      if (mapId === 'DUNGEON_FINAL_3' && t === 'G' && !player.storyFlags?.['final3_gate_opened']) {
+        const bothDefeated = player.storyFlags?.['rematch_boss_agua_defeated'] && player.storyFlags?.['rematch_boss_ar_defeated'];
+        return { label: bothDefeated ? 'ABRIR PORTAO DO SELO' : 'EXAMINAR PORTAO SELADO', icon: '' };
+      }
+      if (mapId === 'DUNGEON_FINAL_4' && facingY <= 7 && t === 'G' && !player.storyFlags?.['final4_gate_opened']) {
+        return { label: player.storyFlags?.['mini_boss_final_defeated'] ? 'ABRIR PORTAO DO TRONO' : 'EXAMINAR PORTAO SELADO', icon: '' };
+      }
+      if ((mapId.startsWith('DUNGEON_DESAFIO') || mapId === 'DUNGEON_FINAL_1') && t === 'I') {
+        return { label: 'EXAMINAR GRADES DA PRISAO', icon: '' };
+      }
       if (t === '>') return { label: 'DESCER ESCADAS', icon: '' };
       if (t === '<') {
         if (mapId.endsWith('_1')) return { label: 'SAIR DA MASMORRA', icon: '' };
@@ -766,7 +971,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
     }
 
     return null;
-  }, [mapId, player.x, player.y, player.party.length, enemies, player.openedChests, facingDirState]);
+  }, [mapId, player.x, player.y, player.party.length, enemies, player.openedChests, player.storyFlags, facingDirState]);
 
   // Attempt to initiate a fixed-cadence step
   const tryStartStep = (dx: number, dy: number) => {
@@ -854,7 +1059,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
     const hasNpcAtTarget = npcsRef.current.some(n => (n.isMoving ? (n.targetX === targetTileX && n.targetY === targetTileY) : (n.x === targetTileX && n.y === targetTileY)));
     const hasEnemyAtTarget = !mapId.startsWith('TOWN_') && !mapId.startsWith('INTERIOR_') && enemies.some(en => en.x === targetTileX && en.y === targetTileY);
     const targetTile = currentMap[targetTileY][targetTileX];
-    const isInteractTile = hasNpcAtTarget || hasEnemyAtTarget || ['X', '<', '>', 'C', '0', '1', '2', '3', '4', '5', '6', 'T', 'E', 'I', 'B', 'H'].includes(targetTile);
+    const isInteractTile = hasNpcAtTarget || hasEnemyAtTarget || ['X', '<', '>', 'C', '0', '1', '2', '3', '4', '5', '6', 'T', 'E', 'I', 'B', 'H', 'G', 'N'].includes(targetTile);
 
     // Adjacent direct tap on interactable or locked bridge
     if (manhattan === 1) {
@@ -1180,7 +1385,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
 
                 // Keep followers smoothly trailing along previous waypoints/direction
                 const totalStepsMoved = t * numSegments;
-                for (let i = 1; i < 4; i++) {
+                for (let i = 1; i < 5; i++) {
                   const followerPosFloat = Math.max(0, totalStepsMoved - i);
                   if (numSegments > 0 && followerPosFloat > 0) {
                     const fSegIdx = Math.min(numSegments - 1, Math.floor(followerPosFloat));
@@ -1202,7 +1407,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
                   isCutsceneStepMovingRef.current = false;
                   leaderDirRef.current = finalDir;
                   setFacingDirState(finalDir);
-                  for (let i = 0; i < 4; i++) {
+                  for (let i = 0; i < 5; i++) {
                     const backIdx = Math.max(0, waypoints.length - 1 - i);
                     const wp = waypoints[backIdx] || finalPt;
                     trailRef.current[i] = { x: wp.x, y: wp.y, dir: finalDir };
@@ -1255,9 +1460,9 @@ export const Exploration: React.FC<ExplorationProps> = ({
           dir: leaderDirRef.current
         };
 
-        // Interpolate Followers 1, 2, 3
+        // Interpolate Followers 1, 2, 3, 4 (4 heroes + temporary follower)
         // Each follower moves from trail[i] towards trail[i - 1]
-        for (let i = 1; i < 4; i++) {
+        for (let i = 1; i < 5; i++) {
           const fromNode = trailRef.current[i];
           const toNode = trailRef.current[i - 1];
           const followDx = toNode.x - fromNode.x;
@@ -1283,13 +1488,13 @@ export const Exploration: React.FC<ExplorationProps> = ({
           };
 
           const newTrail: TrailNode[] = [finalLeaderPos];
-          for (let i = 0; i < 3; i++) {
+          for (let i = 0; i < 4; i++) {
             newTrail.push({ ...trailRef.current[i] });
           }
           trailRef.current = newTrail;
 
           // Snap visual positions to exact tiles
-          for (let i = 0; i < 4; i++) {
+          for (let i = 0; i < 5; i++) {
             visualPositionsRef.current[i] = { ...trailRef.current[i] };
           }
 
@@ -1498,7 +1703,7 @@ export const Exploration: React.FC<ExplorationProps> = ({
           const mapX = startX + x;
           const mapY = startY + y;
 
-          let tile: string | MapTile = isInterior ? 'W' : 'M';
+          let tile: string | MapTile = isInterior ? 'W' : (mapId.startsWith('DUNGEON_AR') || mapId.startsWith('DUNGEON_FINAL')) ? '~' : 'M';
           if (mapY >= 0 && mapY < currentMap.length && mapX >= 0 && mapX < currentMap[0].length) {
             tile = currentMap[mapY][mapX];
           }
@@ -1523,10 +1728,17 @@ export const Exploration: React.FC<ExplorationProps> = ({
             ? 'FINAL'
             : null;
 
+          const isDesafioPrison = mapId === 'DUNGEON_DESAFIO_2' || mapId === 'DUNGEON_DESAFIO_3';
+          const isFinalPreludioWing = mapId === 'DUNGEON_FINAL_1' && (mapX <= 7 || mapX >= 24);
+          const isFinalTerraWing = mapId === 'DUNGEON_FINAL_2' && mapY <= 11 && mapX <= 15;
+          const isFinalFogoWing = mapId === 'DUNGEON_FINAL_2' && mapY <= 11 && mapX >= 16;
+          const isFinalAguaWing = mapId === 'DUNGEON_FINAL_3' && mapY <= 9 && mapX <= 12;
+          const isFinalArWing = mapId === 'DUNGEON_FINAL_3' && mapY <= 9 && mapX >= 19;
+
           let texture = dungeonTheme === 'PRELUDIO'
             ? textures.floorPreludio
             : dungeonTheme === 'DESAFIO'
-            ? textures.floorDesafio
+            ? (isDesafioPrison ? (textures.floorPrisonDesafio || textures.floorDesafio) : textures.floorDesafio)
             : dungeonTheme === 'TERRA'
             ? textures.floorTerra
             : dungeonTheme === 'FOGO'
@@ -1536,7 +1748,14 @@ export const Exploration: React.FC<ExplorationProps> = ({
             : dungeonTheme === 'AR'
             ? textures.floorAr
             : dungeonTheme === 'FINAL'
-            ? textures.floorFinal
+            ? (
+                isFinalPreludioWing ? textures.floorPreludio :
+                isFinalTerraWing ? textures.floorTerra :
+                isFinalFogoWing ? textures.floorFogo :
+                isFinalAguaWing ? textures.floorAgua :
+                isFinalArWing ? textures.floorAr :
+                textures.floorFinal
+              )
             : mapId.startsWith('INTERIOR_')
             ? (
                 mapId.includes('_TOOLSMITH')
@@ -1716,14 +1935,19 @@ export const Exploration: React.FC<ExplorationProps> = ({
           } else if (dungeonTheme) {
             // DISTINCT THEMATIC TILES FOR EACH ELEMENTAL DUNGEON
             if (tile === 'M' || tile === 'W') {
-              const hasFloorBelow = mapY < currentMap.length - 1 && (
-                currentMap[mapY + 1]?.[mapX] === '.' || 
-                currentMap[mapY + 1]?.[mapX] === 'X' || 
-                currentMap[mapY + 1]?.[mapX] === '<' || 
-                currentMap[mapY + 1]?.[mapX] === '>' || 
-                currentMap[mapY + 1]?.[mapX] === '@' ||
-                currentMap[mapY + 1]?.[mapX] === 'B' ||
-                currentMap[mapY + 1]?.[mapX] === '~'
+              const belowTile = mapY < currentMap.length - 1 ? currentMap[mapY + 1]?.[mapX] : undefined;
+              const hasFloorBelow = belowTile !== undefined && (
+                belowTile === '.' ||
+                belowTile === 'X' ||
+                belowTile === '<' ||
+                belowTile === '>' ||
+                belowTile === '@' ||
+                belowTile === 'B' ||
+                belowTile === '~' ||
+                belowTile === 'D' ||
+                belowTile === 'S' ||
+                belowTile === 'G' ||
+                belowTile === 'I'
               );
 
               if (dungeonTheme === 'PRELUDIO') {
@@ -1741,8 +1965,14 @@ export const Exploration: React.FC<ExplorationProps> = ({
                     : textures.wallPreludio;
                 }
               } else if (dungeonTheme === 'DESAFIO') {
-                const isBannerSpot = hasFloorBelow && ((mapX % 5 === 2) || (mapX === 11));
-                texture = isBannerSpot ? (textures.wallDesafioBanner || textures.wallDesafio) : textures.wallDesafio;
+                if (isDesafioPrison) {
+                  texture = tile === 'M'
+                    ? (textures.wallPrisonChainDesafio || textures.wallPrisonDesafio || textures.wallDesafio)
+                    : (textures.wallPrisonDesafio || textures.wallDesafio);
+                } else {
+                  const isBannerSpot = tile === 'M' || (hasFloorBelow && ((mapX % 5 === 2) || (mapX === 11)));
+                  texture = isBannerSpot ? (textures.wallDesafioBanner || textures.wallDesafio) : textures.wallDesafio;
+                }
               } else if (dungeonTheme === 'TERRA') {
                 if (tile === 'W') {
                   texture = textures.pillarTerra || textures.wallTerra;
@@ -1765,22 +1995,76 @@ export const Exploration: React.FC<ExplorationProps> = ({
                   texture = isCoralSpot ? (textures.wallAguaCoral || textures.wallAgua) : textures.wallAgua;
                 }
               } else if (dungeonTheme === 'AR') {
-                const isGlyphSpot = (mapX * 3 + mapY * 5) % 8 === 0;
-                texture = isGlyphSpot ? (textures.wallArGlyph || textures.wallAr) : textures.wallAr;
+                if (tile === 'M') {
+                  texture = textures.pillarAr || textures.wallAr;
+                } else {
+                  const isGlyphSpot = (mapX * 3 + mapY * 5) % 8 === 0;
+                  texture = isGlyphSpot ? (textures.wallArGlyph || textures.wallAr) : textures.wallAr;
+                }
               } else {
-                const isSkullSpot = hasFloorBelow && ((mapX % 5 === 2) || (mapX === 11));
-                texture = isSkullSpot ? (textures.wallFinalSkull || textures.wallFinal) : textures.wallFinal;
+                // DUNGEON_FINAL multi-biome walls & pillars
+                if (isFinalPreludioWing) {
+                  if (tile === 'M') {
+                    texture = textures.pillarPreludio || textures.wallPreludio;
+                  } else {
+                    const isTorchSpot = hasFloorBelow && (mapX % 4 === 2 || mapX === 2);
+                    const torchFrames = textures.wallPreludioTorchFrames || [textures.wallPreludioTorch || textures.wallPreludio];
+                    const torchIdx = Math.floor((timestamp / 140 + mapX * 2) % torchFrames.length);
+                    texture = isTorchSpot ? torchFrames[torchIdx] : textures.wallPreludio;
+                  }
+                } else if (isFinalTerraWing || (mapId === 'DUNGEON_FINAL_4' && tile === 'M')) {
+                  if (tile === 'M') {
+                    texture = textures.pillarTerra || textures.wallTerra;
+                  } else {
+                    const isCrystalSpot = (mapX * 7 + mapY * 13) % 8 === 0;
+                    texture = isCrystalSpot ? (textures.wallTerraCrystal || textures.wallTerra) : textures.wallTerra;
+                  }
+                } else if (isFinalFogoWing) {
+                  const isFissureSpot = (mapX * 5 + mapY * 11) % 7 === 0;
+                  texture = isFissureSpot ? (textures.wallFogoFissure || textures.wallFogo) : textures.wallFogo;
+                } else if (isFinalAguaWing) {
+                  const isCoralSpot = (mapX * 3 + mapY * 7) % 8 === 0;
+                  texture = isCoralSpot ? (textures.wallAguaCoral || textures.wallAgua) : textures.wallAgua;
+                } else if (isFinalArWing) {
+                  texture = tile === 'M' ? (textures.pillarAr || textures.wallAr) : textures.wallAr;
+                } else if (mapId === 'DUNGEON_FINAL_1' && tile === 'M') {
+                  texture = textures.pillarTerra || textures.wallDesafio;
+                } else if (mapId === 'DUNGEON_FINAL_1' && tile === 'W') {
+                  const isBannerSpot = hasFloorBelow && (mapX % 5 === 2 || mapX === 11);
+                  texture = isBannerSpot ? (textures.wallDesafioBanner || textures.wallDesafio) : textures.wallDesafio;
+                } else if (tile === 'M') {
+                  texture = textures.pillarTerra || textures.wallFinal;
+                } else {
+                  const isSkullSpot = hasFloorBelow && ((mapX % 5 === 2) || (mapX === 11));
+                  texture = isSkullSpot ? (textures.wallFinalSkull || textures.wallFinal) : textures.wallFinal;
+                }
               }
             } else if (tile === '~') {
-              texture = dungeonTheme === 'FOGO'
-                ? (textures.lavaFrames?.[Math.floor((timestamp / 170) % textures.lavaFrames.length)] || textures.lavaFloor)
-                : dungeonTheme === 'AGUA'
-                ? (textures.waterDeepFrames?.[Math.floor((timestamp / 190) % textures.waterDeepFrames.length)] || textures.waterDeep)
-                : dungeonTheme === 'AR'
-                ? textures.cloudsFloor
-                : dungeonTheme === 'FINAL'
-                ? textures.voidFloor
-                : currentWaterFrame;
+              const cloudFrame = textures.cloudsArFrames?.[Math.floor((timestamp / 220) % textures.cloudsArFrames.length)] || textures.cloudsFloor;
+              const lavaFrame = textures.lavaFrames?.[Math.floor((timestamp / 170) % textures.lavaFrames.length)] || textures.lavaFloor;
+              const deepWaterFrame = textures.waterDeepFrames?.[Math.floor((timestamp / 190) % textures.waterDeepFrames.length)] || textures.waterDeep;
+
+              if (dungeonTheme === 'FOGO') {
+                texture = lavaFrame;
+              } else if (dungeonTheme === 'AGUA') {
+                texture = deepWaterFrame;
+              } else if (dungeonTheme === 'AR') {
+                texture = cloudFrame;
+              } else if (dungeonTheme === 'FINAL') {
+                if (mapId === 'DUNGEON_FINAL_1') {
+                  texture = currentWaterFrame;
+                } else if (isFinalFogoWing) {
+                  texture = lavaFrame;
+                } else if (isFinalAguaWing || (mapId === 'DUNGEON_FINAL_4' && mapY >= 12 && mapX >= 25)) {
+                  texture = deepWaterFrame;
+                } else if (mapId === 'DUNGEON_FINAL_3' && mapY <= 9 && mapX >= 13) {
+                  texture = cloudFrame;
+                } else {
+                  texture = textures.voidFloor;
+                }
+              } else {
+                texture = currentWaterFrame;
+              }
             } else if (tile === 'B') {
               const isWaterLeft = mapX > 0 && currentMap[mapY]?.[mapX - 1] === '~';
               const isWaterRight = mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] === '~';
@@ -1793,10 +2077,14 @@ export const Exploration: React.FC<ExplorationProps> = ({
                 : (isWaterUp || isWaterDown)
                 ? false
                 : (isBUp || isBDown);
-              if (dungeonTheme === 'FOGO') {
+              if (dungeonTheme === 'FOGO' || isFinalFogoWing) {
                 texture = isV ? (textures.bridgeFogoV || textures.bridgeV) : (textures.bridgeFogoH || textures.bridgeH);
-              } else if (dungeonTheme === 'AGUA') {
+              } else if (dungeonTheme === 'AGUA' || isFinalAguaWing) {
                 texture = isV ? (textures.bridgeAguaV || textures.bridgeV) : (textures.bridgeAguaH || textures.bridgeH);
+              } else if (dungeonTheme === 'AR' || (mapId === 'DUNGEON_FINAL_3' && mapY <= 9 && mapX >= 13)) {
+                texture = isV ? (textures.bridgeArV || textures.bridgeV) : (textures.bridgeArH || textures.bridgeH);
+              } else if (dungeonTheme === 'FINAL' && (mapId === 'DUNGEON_FINAL_4' || mapId === 'DUNGEON_FINAL_5')) {
+                texture = isV ? (textures.bridgeArV || textures.bridgeV) : (textures.bridgeArH || textures.bridgeH);
               } else {
                 texture = isV ? textures.bridgeV : textures.bridgeH;
               }
@@ -1805,13 +2093,13 @@ export const Exploration: React.FC<ExplorationProps> = ({
                 ? textures.bossAltarPreludio
                 : dungeonTheme === 'DESAFIO'
                 ? textures.bossAltarDesafio
-                : dungeonTheme === 'TERRA'
+                : dungeonTheme === 'TERRA' || isFinalTerraWing
                 ? textures.bossAltarTerra
-                : dungeonTheme === 'FOGO'
+                : dungeonTheme === 'FOGO' || isFinalFogoWing
                 ? textures.bossAltarFogo
-                : dungeonTheme === 'AGUA'
+                : dungeonTheme === 'AGUA' || isFinalAguaWing
                 ? textures.bossAltarAgua
-                : dungeonTheme === 'AR'
+                : dungeonTheme === 'AR' || isFinalArWing
                 ? textures.bossAltarAr
                 : textures.bossAltarFinal;
             } else if (tile === '<') {
@@ -1823,6 +2111,75 @@ export const Exploration: React.FC<ExplorationProps> = ({
               const chestKey = `${mapId}_${mapX}_${mapY}`;
               const isOpened = player.openedChests?.includes(chestKey);
               texture = isOpened ? textures.chestOpen : textures.chest;
+            } else if (dungeonTheme === 'AR') {
+              if (tile === 'D') {
+                texture = textures.floorBalconyAr || textures.floorAr;
+              } else if (tile === 'H') {
+                texture = textures.balconyRailAr || textures.wallAr;
+              }
+            } else if (dungeonTheme === 'DESAFIO') {
+              if (tile === 'D') {
+                texture = textures.floorArenaDesafio || textures.floorDesafio;
+              } else if (tile === 'G') {
+                drawFloorUnderneath = true;
+                if (mapId === 'DUNGEON_DESAFIO_1') {
+                  texture = playerStoryFlagsRef.current?.['desafio_gate_opened']
+                    ? (textures.gateDesafioOpen || textures.floorDesafio)
+                    : (textures.gateDesafioClosed || textures.wallDesafio);
+                } else {
+                  const isCellOpen = Boolean(playerStoryFlagsRef.current?.[`prison_gate_${mapId}_${mapX}_${mapY}`]);
+                  texture = isCellOpen
+                    ? (textures.prisonGateOpenDesafio || floorTexture)
+                    : (textures.prisonGateClosedDesafio || textures.wallPrisonDesafio || textures.wallDesafio);
+                }
+              } else if (tile === 'I') {
+                drawFloorUnderneath = true;
+                texture = textures.prisonBarsDesafio || textures.wallPrisonDesafio || textures.wallDesafio;
+              } else if (tile === 'S') {
+                const isDisarmed = Boolean(playerStoryFlagsRef.current?.[`trap_disarmed_${mapId}_${mapX}_${mapY}`]);
+                texture = isDisarmed
+                  ? (textures.prisonTrapDisarmedDesafio || floorTexture)
+                  : (textures.prisonTrapDesafio || floorTexture);
+              }
+            } else if (dungeonTheme === 'FINAL') {
+              if (tile === 'D') {
+                texture = mapId === 'DUNGEON_FINAL_1'
+                  ? (textures.floorArenaDesafio || textures.floorDesafio)
+                  : (textures.floorBalconyAr || textures.floorFinal);
+              } else if (tile === 'H') {
+                texture = textures.balconyRailAr || textures.wallFinal;
+              } else if (tile === 'L') {
+                drawFloorUnderneath = true;
+                texture = textures.lantern || textures.wallFinal;
+              } else if (tile === 'N') {
+                drawFloorUnderneath = true;
+                texture = textures.healingCrystalFinal || textures.floorFinal;
+              } else if (tile === 'I') {
+                drawFloorUnderneath = true;
+                texture = textures.prisonBarsDesafio || textures.wallFinal;
+              } else if (tile === 'S') {
+                const isDisarmed = Boolean(playerStoryFlagsRef.current?.[`trap_disarmed_${mapId}_${mapX}_${mapY}`]);
+                texture = isDisarmed
+                  ? (textures.prisonTrapDisarmedDesafio || floorTexture)
+                  : (textures.prisonTrapDesafio || floorTexture);
+              } else if (tile === 'G') {
+                drawFloorUnderneath = true;
+                if (mapId === 'DUNGEON_FINAL_1' || (mapId === 'DUNGEON_FINAL_4' && mapY >= 8)) {
+                  const isCellOpen = Boolean(playerStoryFlagsRef.current?.[`prison_gate_${mapId}_${mapX}_${mapY}`]);
+                  texture = isCellOpen
+                    ? (textures.prisonGateOpenDesafio || floorTexture)
+                    : (textures.prisonGateClosedDesafio || textures.wallFinal);
+                } else {
+                  const gateFlag = mapId === 'DUNGEON_FINAL_2'
+                    ? 'final2_gate_opened'
+                    : mapId === 'DUNGEON_FINAL_3'
+                    ? 'final3_gate_opened'
+                    : 'final4_gate_opened';
+                  texture = playerStoryFlagsRef.current?.[gateFlag]
+                    ? (textures.gateDesafioOpen || textures.floorFinal)
+                    : (textures.gateDesafioClosed || textures.wallFinal);
+                }
+              }
             }
           } else {
             const isTownMap = mapId.startsWith('TOWN_');
@@ -2266,7 +2623,11 @@ export const Exploration: React.FC<ExplorationProps> = ({
                 ctx.fillStyle = '#090d16';
                 ctx.fillRect(drawX + TILE_SIZE - 1, drawY, 1, TILE_SIZE);
               }
-            } else if (!mapId.startsWith('TOWN_')) {
+            } else if (
+              !mapId.startsWith('TOWN_') &&
+              !mapId.startsWith('DUNGEON_AR') &&
+              !(mapId.startsWith('DUNGEON_FINAL') && mapId !== 'DUNGEON_FINAL_1' && !(mapId === 'DUNGEON_FINAL_3' && mapY <= 9 && mapX <= 12) && !(mapId === 'DUNGEON_FINAL_4' && mapY >= 12 && mapX >= 25))
+            ) {
               const foamWave = Math.sin(timestamp * 0.006 + (mapX * 0.7) + (mapY * 0.9)) * 1.5;
               ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
               if (mapY > 0 && currentMap[mapY - 1]?.[mapX] !== '~' && currentMap[mapY - 1]?.[mapX] !== 'B') {
@@ -2281,6 +2642,19 @@ export const Exploration: React.FC<ExplorationProps> = ({
               if (mapX < currentMap[0].length - 1 && currentMap[mapY]?.[mapX + 1] !== '~' && currentMap[mapY]?.[mapX + 1] !== 'B') {
                 ctx.fillRect(drawX + TILE_SIZE - (3 + foamWave), drawY, 3 + foamWave, TILE_SIZE);
               }
+            }
+          }
+
+          // Tower elevation drop-shadow onto sky/clouds on Torre da Miragem (DUNGEON_AR) & Final cosmic sky walkways
+          if (
+            (mapId.startsWith('DUNGEON_AR') || mapId === 'DUNGEON_FINAL_3' || mapId === 'DUNGEON_FINAL_4' || mapId === 'DUNGEON_FINAL_5') &&
+            tile === '~' &&
+            mapY > 0
+          ) {
+            const northTile = currentMap[mapY - 1]?.[mapX];
+            if (northTile && northTile !== '~') {
+              ctx.fillStyle = mapId.startsWith('DUNGEON_AR') ? 'rgba(3, 105, 161, 0.36)' : 'rgba(2, 6, 23, 0.45)';
+              ctx.fillRect(drawX, drawY, TILE_SIZE, 7);
             }
           }
 
@@ -2400,6 +2774,54 @@ export const Exploration: React.FC<ExplorationProps> = ({
           isMoving: effectiveMoving,
         });
       });
+
+      // Temporary Velho Sabio follower (walks behind heroes from Pravoca until end of Dungeon do Desafio)
+      const hasTemporarySageFollower = Boolean(
+        playerStoryFlagsRef.current?.['desafio_sage_joined'] &&
+        !playerStoryFlagsRef.current?.['desafio_sage_left'] &&
+        activeCutsceneRef.current?.id !== 'pravoca_arrival' &&
+        activeCutsceneRef.current?.id !== 'desafio_boss_victory_sage'
+      );
+      if (hasTemporarySageFollower) {
+        const sagePos = visualPositionsRef.current[Math.min(4, partyHeroes.length)] || visualPositionsRef.current[0];
+        const sageScreenX = (sagePos.x - cameraX) * TILE_SIZE + TILE_SIZE / 2;
+        const sageScreenY = (sagePos.y - cameraY) * TILE_SIZE + TILE_SIZE / 2;
+        const tempSageNpc: DynamicNPC = {
+          id: 'temp_sage_follower',
+          name: 'Velho Sabio',
+          role: 'Amigo do Rei',
+          dialogue: [],
+          spriteType: 'ELDER',
+          movementType: 'STATIONARY',
+          facingDir: sagePos.dir,
+          x: Math.round(sagePos.x),
+          y: Math.round(sagePos.y),
+          visualX: sagePos.x,
+          visualY: sagePos.y,
+          startX: sagePos.x,
+          startY: sagePos.y,
+          targetX: sagePos.x,
+          targetY: sagePos.y,
+          isMoving: effectiveMoving,
+          moveStartTime: 0,
+          moveDuration: STEP_DURATION,
+          nextActionTime: 0,
+          patrolDir: 1,
+          minX: 0,
+          maxX: 999,
+          minY: 0,
+          maxY: 999,
+          patrolRange: 0,
+        };
+        entitiesToRender.push({
+          type: 'npc',
+          npc: tempSageNpc,
+          screenX: sageScreenX,
+          screenY: sageScreenY,
+          walkPhase: heroWalkPhase,
+          isPlayerFacing: false,
+        });
+      }
 
       // Add dynamic NPCs in view
       const leadDir = leaderDirRef.current;
@@ -2697,6 +3119,24 @@ export const Exploration: React.FC<ExplorationProps> = ({
         }
       }
 
+      // Ruined Gaia ash overlay when Chaos destroys Gaia during climax
+      if (
+        (mapId === 'TOWN_GAIA' || mapId.startsWith('INTERIOR_GAIA')) &&
+        playerStoryFlagsRef.current?.['gaia_destroyed'] &&
+        !playerStoryFlagsRef.current?.['boss_chaos_defeated']
+      ) {
+        const screenW = viewW * TILE_SIZE;
+        const screenH = viewH * TILE_SIZE;
+        ctx.fillStyle = 'rgba(28, 12, 16, 0.34)';
+        ctx.fillRect(0, 0, screenW, screenH);
+        for (let i = 0; i < 24; i++) {
+          const ax = (i * 57 + Math.sin(timestamp * 0.002 + i) * 28) % screenW;
+          const ay = (timestamp * 0.04 + i * 39) % screenH;
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(249, 115, 22, 0.55)' : 'rgba(148, 163, 184, 0.65)';
+          ctx.fillRect(ax, ay, 2.5, 2.5);
+        }
+      }
+
       ctx.restore(); // Restore zoom scale
 
       animationFrameId = requestAnimationFrame(render);
@@ -2711,18 +3151,24 @@ export const Exploration: React.FC<ExplorationProps> = ({
     if (mapId === 'OVERWORLD') return 'MAPA DE ELDORIA';
     if (mapId.startsWith('TOWN_CORNELIA')) return 'REINO DE CORNELIA';
     if (mapId.startsWith('TOWN_PRAVOCA')) return 'PORTO DE PRAVOCA';
-    if (mapId.startsWith('TOWN_GAIA')) return 'ALDEIA DE GAIA';
+    if (mapId.startsWith('TOWN_GAIA')) {
+      return player.storyFlags?.['gaia_destroyed'] && !player.storyFlags?.['boss_chaos_defeated']
+        ? 'GAIA - DESTRUIDA PELO CAOS'
+        : 'ALDEIA DE GAIA';
+    }
     if (mapId === 'INTERIOR_CORNELIA_CASTLE') return 'CASTELO DE CORNELIA';
     if (mapId.startsWith('INTERIOR_')) return 'ESTABELECIMENTO';
     if (mapId.startsWith('DUNGEON_PRELUDIO')) return 'CAVERNA DO PRELUDIO';
-    if (mapId.startsWith('DUNGEON_DESAFIO')) return 'CIDADELA DESAFIOS';
+    if (mapId === 'DUNGEON_DESAFIO_1') return 'COLISEU DOS DESAFIOS';
+    if (mapId.startsWith('DUNGEON_DESAFIO')) return 'PRISAO SECRETA';
     if (mapId.startsWith('DUNGEON_TERRA')) return 'SANTUARIO TERRA';
     if (mapId.startsWith('DUNGEON_FOGO')) return 'MONTE GULG';
     if (mapId.startsWith('DUNGEON_AGUA')) return 'SANTUARIO AGUA';
-    if (mapId.startsWith('DUNGEON_AR')) return 'TORRE MIRAGEM';
+    if (mapId.startsWith('DUNGEON_AR')) return 'TORRE DA MIRAGEM';
+    if (mapId === 'DUNGEON_FINAL_5') return 'TRONO DO CAOS';
     if (mapId.startsWith('DUNGEON_FINAL')) return 'TEMPLO DO CAOS';
     return 'ELDORIA';
-  }, [mapId]);
+  }, [mapId, player.storyFlags]);
 
   const setVirtualDpadDir = (dir: FacingDir | null) => {
     heldKeysRef.current.delete('arrowup');

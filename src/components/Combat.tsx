@@ -62,6 +62,8 @@ const THEMES: Record<MapId, { bg: string, wrapperBg: string, tileBg: string, til
   DUNGEON_FINAL_1: { bg: 'bg-purple-950', wrapperBg: 'bg-purple-900/60', tileBg: 'bg-purple-900/80', tileBorder: 'border-purple-950/80' },
   DUNGEON_FINAL_2: { bg: 'bg-purple-950', wrapperBg: 'bg-purple-900/60', tileBg: 'bg-purple-900/80', tileBorder: 'border-purple-950/80' },
   DUNGEON_FINAL_3: { bg: 'bg-purple-950', wrapperBg: 'bg-purple-900/60', tileBg: 'bg-purple-900/80', tileBorder: 'border-purple-950/80' },
+  DUNGEON_FINAL_4: { bg: 'bg-purple-950', wrapperBg: 'bg-purple-900/60', tileBg: 'bg-purple-900/80', tileBorder: 'border-purple-950/80' },
+  DUNGEON_FINAL_5: { bg: 'bg-purple-950', wrapperBg: 'bg-purple-900/60', tileBg: 'bg-purple-900/80', tileBorder: 'border-purple-950/80' },
   DUNGEON_FOGO: { bg: 'bg-red-950', wrapperBg: 'bg-red-900/60', tileBg: 'bg-orange-900/80', tileBorder: 'border-orange-950/80' },
   DUNGEON_AGUA: { bg: 'bg-blue-950', wrapperBg: 'bg-blue-900/60', tileBg: 'bg-cyan-900/80', tileBorder: 'border-cyan-950/80' },
   DUNGEON_AR: { bg: 'bg-slate-900', wrapperBg: 'bg-slate-800/60', tileBg: 'bg-sky-200/80', tileBorder: 'border-white/50' },
@@ -517,7 +519,7 @@ export const getBossSpecialMove = (
   const nameLower = (unit.name || '').toLowerCase();
 
   // 1. FINAL / CHAOS
-  if (idLower.includes('chaos') || idLower.includes('final') || nameLower.includes('chaos')) {
+  if (!idLower.includes('mini_boss') && (idLower.includes('chaos') || idLower.includes('final') || nameLower.includes('chaos'))) {
     if (chaosPhase === 2) {
       const roll = Math.random();
       if (roll < 0.35) {
@@ -1027,8 +1029,10 @@ export const Combat: React.FC<CombatProps> = ({ mapId, playerUnits, enemyUnits, 
   const activeTurnTokenRef = useRef<string>('');
   activeTurnTokenRef.current = activeTurnToken;
   const combatRoundRef = useRef<number>(1);
-  const [chaosPhase, setChaosPhase] = useState<number>(1);
-  const chaosPhaseRef = useRef<number>(1);
+  const [chaosPhase, setChaosPhase] = useState<number>(() =>
+    enemyUnits.some(e => e.id === 'boss_chaos' || e.type === 'boss_chaos') ? 2 : 1
+  );
+  const chaosPhaseRef = useRef<number>(chaosPhase);
   chaosPhaseRef.current = chaosPhase;
   const [isTurnTransitioning, setIsTurnTransitioning] = useState(false);
   const [nextUpcomingUnitId, setNextUpcomingUnitId] = useState<string | null>(null);
@@ -2006,86 +2010,31 @@ export const Combat: React.FC<CombatProps> = ({ mapId, playerUnits, enemyUnits, 
     }, 2750);
   }, [elevations, focusOnGrid, speedMultiplier, triggerBossCameraShake, scaledTimeout]);
 
-  const triggerChaosPhaseTwo = useCallback((targetChaos: CombatUnit) => {
-    chaosPhaseRef.current = 2;
-    setChaosPhase(2);
+  const combatEndedRef = useRef(false);
 
-    focusOnGrid(targetChaos.x, targetChaos.y, 1.30);
-    soundFX.playBossDeath();
-    triggerBossCameraShake(Math.round(3000 / speedMultiplier), 18);
-
-    showActionText('O CORPO DE CHAOS SE ROMPE... O VERDADEIRO CAOS DESPERTA!');
-
-    const shockwaves = [
-      { id: generateUniqueEffectId(), unitId: targetChaos.id, type: 'shockwave' as const, x: targetChaos.x, y: targetChaos.y },
-      { id: generateUniqueEffectId(), unitId: targetChaos.id, type: 'magic' as const, magicKind: 'Supernova', x: targetChaos.x, y: targetChaos.y }
-    ];
-    setVisualEffects(prev => [...prev, ...shockwaves]);
-
-    scaledTimeout(() => {
-      soundFX.playHugeAttack();
-      soundFX.playExplosion();
-    }, 600);
-
-    const boostedMaxHp = Math.round(targetChaos.stats.maxHp * 1.20);
-    setUnits(prev => {
-      const updated = prev.map(u => {
-        if (u.id === targetChaos.id) {
-          return {
-            ...u,
-            name: 'Chaos - Forma Cosmica',
-            debuffs: [],
-            stats: {
-              ...u.stats,
-              maxHp: boostedMaxHp,
-              hp: boostedMaxHp,
-              vel: Math.round(u.stats.vel * 1.15),
-              magPwr: Math.round((u.stats.magPwr || 90) * 1.25),
-              batPwr: Math.round((u.stats.batPwr || 105) * 1.25)
-            }
-          };
-        }
-        return u;
-      });
-      unitsRef.current = updated;
-      return updated;
-    });
-
-    scaledTimeout(() => {
-      setVisualEffects(prev => prev.filter(v => !shockwaves.some(sw => sw.id === v.id)));
-    }, 2200);
-  }, [focusOnGrid, speedMultiplier, triggerBossCameraShake, scaledTimeout]);
-
-  const checkWinCondition = (currentUnits: CombatUnit[]) => {
-     const aliveEnemies = currentUnits.filter(u => !u.isPlayer && u.stats.hp > 0);
+  const checkWinCondition = (currentUnits: CombatUnit[]): boolean => {
+     if (combatEndedRef.current) return true;
      const alivePlayers = currentUnits.filter(u => u.isPlayer && u.stats.hp > 0);
-     
+     const aliveEnemies = currentUnits.filter(u => !u.isPlayer && u.stats.hp > 0);
+
      if (alivePlayers.length === 0) {
+        combatEndedRef.current = true;
+        showActionText('Todos os herois cairam!');
+        soundFX.playDefeat();
         scaledTimeout(() => {
-          const finalParty = playerUnits.map(pu => unitsRef.current.find(u => u.id === pu.id) || pu);
-          onDefeat(finalParty, currentInventory);
-        }, 1200);
+           const updatedParty = playerUnits.map(pu => currentUnits.find(u => u.id === pu.id) || pu);
+           onDefeat(updatedParty, currentInventory);
+        }, 1400);
         return true;
      } else if (aliveEnemies.length === 0) {
-        const defeatedChaos = currentUnits.find(u => 
-          !u.isPlayer && (
-            u.id === 'boss_final' || 
-            u.id === 'boss_chaos' || 
-            (typeof u.id === 'string' && u.id.includes('chaos')) || 
-            (u.name && u.name.toLowerCase().includes('chaos'))
-          )
-        );
-        if (defeatedChaos && chaosPhaseRef.current === 1) {
-          triggerChaosPhaseTwo(defeatedChaos);
-          return false;
-        }
-
+        combatEndedRef.current = true;
         const lastBoss = enemyUnits.find(e => 
           e.isBoss === true || 
           e.isMiniBoss === true || 
           e.id === 'boss' || 
           e.id?.startsWith('boss_') || 
-          e.id?.startsWith('mini_boss_')
+          e.id?.startsWith('mini_boss_') ||
+          e.id?.startsWith('rematch_boss_')
         );
 
         const proceedToVictory = () => {
@@ -2953,10 +2902,7 @@ export const Combat: React.FC<CombatProps> = ({ mapId, playerUnits, enemyUnits, 
               setVisualEffects(prev => [...prev, ...dmgEffects]);
               setUnits(nextUnits);
 
-              const isChaosPhase1Defeat = isTargetKilled && chaosPhaseRef.current === 1 && (
-                target.id === 'boss_final' || target.id === 'boss_chaos' || target.id.includes('chaos') || (target.name && target.name.toLowerCase().includes('chaos'))
-              );
-              if (isTargetKilled && !isChaosPhase1Defeat) {
+              if (isTargetKilled) {
                 spawnEnemyDefeatVFX([target]);
               }
 
@@ -3428,10 +3374,7 @@ export const Combat: React.FC<CombatProps> = ({ mapId, playerUnits, enemyUnits, 
                 setVisualEffects(prev => [...prev, ...dmgEffects]);
                 setUnits(nextUnits);
 
-                const isChaosPhase1Defeat = isTargetKilled && chaosPhaseRef.current === 1 && (
-                  target.id === 'boss_final' || target.id === 'boss_chaos' || target.id.includes('chaos') || (target.name && target.name.toLowerCase().includes('chaos'))
-                );
-                if (isTargetKilled && !isChaosPhase1Defeat) {
+                if (isTargetKilled) {
                   spawnEnemyDefeatVFX([target]);
                 }
 
@@ -3845,10 +3788,7 @@ export const Combat: React.FC<CombatProps> = ({ mapId, playerUnits, enemyUnits, 
             setVisualEffects(prev => [...prev, ...dmgEffects]);
             setUnits(nextUnits);
 
-            const isChaosPhase1Defeat = isTargetKilled && chaosPhaseRef.current === 1 && (
-              target.id === 'boss_final' || target.id === 'boss_chaos' || target.id.includes('chaos') || (target.name && target.name.toLowerCase().includes('chaos'))
-            );
-            if (isTargetKilled && !isChaosPhase1Defeat) {
+            if (isTargetKilled) {
               spawnEnemyDefeatVFX([target]);
             }
 

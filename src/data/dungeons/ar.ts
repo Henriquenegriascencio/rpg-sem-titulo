@@ -2,157 +2,187 @@ import { MapTile } from '../../types';
 import { WEAPONS } from '../items';
 import { DungeonArea } from './types';
 
-// TORRE DA MIRAGEM (Vento / Ar): Torre Celestial de 6 Andares
-// Cada andar possui arquitetura unica: galeria dos ventos, nave tecnologica, jardins suspensos e pinaculo de Tiamat
+// TORRE DA MIRAGEM (Vento / Ar): Torre Celestial Aberta de 6 Andares
+// Arquitetura aerea com sacadas abertas (D), parapeitos (H), pilares celestes (M), pontes suspensas (B) e ceu de nuvens animadas (~)
 
 const floor1MapRaw: string[] = [
-  "WWWWWWWWWWWWWWWWWW",
-  "W................W",
-  "W.......>........W",
-  "W.WWWW......WWWW.W",
-  "W.W..X......X..W.W",
-  "W.W............W.W",
-  "W.W...WWWWWW...W.W",
-  "W.....W....W.....W",
-  "W.....W....W.....W",
-  "W.....W....W.....W",
-  "W.W...WWWWWW...W.W",
-  "W.W............W.W",
-  "W.W..X......X..W.W",
-  "W.WWWW......WWWW.W",
-  "W................W",
-  "W.......<<.......W",
-  "WWWWWWWWWWWWWWWWWW"
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~HHHHHHHHHHHHHH~~~~~~~",
+  "~~~~~~~HDDDD....DDDDH~~~~~~~",
+  "~~~~~~~HD.W..>..W.XDH~~~~~~~",
+  "~~~~~~~HD.W.....W..DH~~~~~~~",
+  "~~~~~HHHWW........WWHHH~~~~~",
+  "~~~~~HD.W..M....M..W.DH~~~~~",
+  "~~~HHH..W..........W..HHH~~~",
+  "~~~HD...M..........M...DH~~~",
+  "~~~HD.X..............X.DH~~~",
+  "~~~HD....M........M....DH~~~",
+  "~~~HDD...M........M...DDH~~~",
+  "~~~HHHHHH..........HHHHHH~~~",
+  "~~~~~~HWW..........WWH~~~~~~",
+  "~~~~~~HD............DH~~~~~~",
+  "~~~~~~HD..M......M..DH~~~~~~",
+  "~~~~~~HD..........X.DH~~~~~~",
+  "~~~~~~HDDDD......DDDDH~~~~~~",
+  "~~~~~~~HHHHHH..HHHHHH~~~~~~~",
+  "~~~~~~~~~~~~~BB~~~~~~~~~~~~~",
+  "~~~~~~~~~~~HHDDHH~~~~~~~~~~~",
+  "~~~~~~~~~~~HH<HHH~~~~~~~~~~~"
 ];
 
 const floor2MapRaw: string[] = [
-  "WWWWWWWWWWWWWWWWWW",
-  "W................W",
-  "W..WWWW....WWWW..W",
-  "W..W..W....W..W..W",
-  "W..W.XW....WX.W..W",
-  "W..WWWW....WWWW..W",
-  "W................W",
-  "W....WW....WW....W",
-  "W................W",
-  "W....WW....WW....W",
-  "W................W",
-  "W..WWWW....WWWW..W",
-  "W..W..W....W..W..W",
-  "W..WWWW....WWWW..W",
-  "W<...............W",
-  "W..............>.W",
-  "WWWWWWWWWWWWWWWWWW"
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~HHHHHHHHHHHH~~~~~~~~",
+  "~~~~~~~~HDDDD>.DDDDH~~~~~~~~",
+  "~~~~~~~~HD..M..M..DH~~~~~~~~",
+  "~~~~~~~~HWW......WWH~~~~~~~~",
+  "~~~~~~~~HD........DH~~~~~~~~",
+  "~~HHHH~~HD..M..M..DH~~HHHH~~",
+  "~~HDDH~~HD........DH~~HDDH~~",
+  "~~HD.H~~HD..W..W..DH~~H.DH~~",
+  "~~HD.HBBBD........DBBBH.DH~~",
+  "~~HDX....M........M....XDH~~",
+  "~~HD.HBBBD........DBBBH.DH~~",
+  "~~HD.H~~HD..W..W..DH~~H.DH~~",
+  "~~HDDH~~HD........DH~~HDDH~~",
+  "~~HHHH~~HD..M..M..DH~~HHHH~~",
+  "~~~~~~~~HWW......WWH~~~~~~~~",
+  "~~~~~~~~HD........DH~~~~~~~~",
+  "~~~~~~~~HD..M..M..DH~~~~~~~~",
+  "~~~~~~~~HDDDD..DDDDH~~~~~~~~",
+  "~~~~~~~~~HHHHDDHHHH~~~~~~~~~",
+  "~~~~~~~~~~~HH<HHH~~~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
 const floor3MapRaw: string[] = [
-  "WWWWWWWWWWWWWWWWWW",
-  "W>..............<W",
-  "W..WWWW....WWWW..W",
-  "W..W..W....W..W..W",
-  "W..WWWW....WWWW..W",
-  "W................W",
-  "W....WW....WW....W",
-  "W....W......W....W",
-  "W....W..XX..W....W",
-  "W....W......W....W",
-  "W....WW....WW....W",
-  "W................W",
-  "W..WWWW....WWWW..W",
-  "W..W..W....W..W..W",
-  "W..WWWW....WWWW..W",
-  "W................W",
-  "WWWWWWWWWWWWWWWWWW"
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~~HHHHHHHHHH~~~~~~~~~",
+  "~~~~~~~~~HDDDDDDDDH~~~~~~~~~",
+  "~~~~~~~~~HD.M..M.DH~~~~~~~~~",
+  "~~~~~~~~~HD..X...DH~~~~~~~~~",
+  "~~~~~~~~~HHH....HHH~~~~~~~~~",
+  "~~~~~~~~~~~~~BB~~~~~~~~~~~~~",
+  "~~~~HHHH~~~~~BB~~~~~HHHH~~~~",
+  "~~~~HDDH~~~HHDDHH~~~HDDH~~~~",
+  "~~HHH..HHHHHD..DHHHHH..HHH~~",
+  "~~H<D..BBBB..MM..BBBB..D>H~~",
+  "~~HHH..HHHHHD..DHHHHH..HHH~~",
+  "~~~~HDDH~~~HHDDHH~~~HDDH~~~~",
+  "~~~~HHHH~~~~~BB~~~~~HHHH~~~~",
+  "~~~~~~~~~~~~~BB~~~~~~~~~~~~~",
+  "~~~~~~~~~HHH....HHH~~~~~~~~~",
+  "~~~~~~~~~HD......DH~~~~~~~~~",
+  "~~~~~~~~~HD..M..MDH~~~~~~~~~",
+  "~~~~~~~~~HDDDDXDDDH~~~~~~~~~",
+  "~~~~~~~~~HHHHHHHHHH~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
 const floor4MapRaw: string[] = [
-  "WWWWWWWWWWWWWWWWWW",
-  "W................W",
-  "W.WWWWWW..WWWWWW.W",
-  "W.W....W..W....W.W",
-  "W.W.X..W..W..X.W.W",
-  "W.W....W..W....W.W",
-  "W.WW..WW..WW..WW.W",
-  "W................W",
-  "W......<..>......W",
-  "W................W",
-  "W.WW..WW..WW..WW.W",
-  "W.W....W..W....W.W",
-  "W.W.X..W..W..X.W.W",
-  "W.W....W..W....W.W",
-  "W.WWWWWW..WWWWWW.W",
-  "W................W",
-  "WWWWWWWWWWWWWWWWWW"
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~HHHHHHHHHHHH~~~~~~~~",
+  "~~~~~~~~HDDDD..>DDDH~~~~~~~~",
+  "~~~~~~~~HD..M..M..DH~~~~~~~~",
+  "~~~HHHHHHWW......WWHHHHHH~~~",
+  "~~~HDDX.BB........BB.XDDH~~~",
+  "~~~HDD..HHD......DHH..DDH~~~",
+  "~~~HHHHHHHD..MM..DHHHHHHH~~~",
+  "~~~~~~~~~HD......DH~~~~~~~~~",
+  "~~~~~~~~~HBB....BBH~~~~~~~~~",
+  "~~~~~~~~~~HD....DH~~~~~~~~~~",
+  "~~~~~~~~~HBB....BBH~~~~~~~~~",
+  "~~~~~~~~~HD......DH~~~~~~~~~",
+  "~~~HHHHHHHD..MM..DHHHHHHH~~~",
+  "~~~HDD..HHD......DHH..DDH~~~",
+  "~~~HDD..BB........BB..DDH~~~",
+  "~~~HHX..W..........W..XHH~~~",
+  "~~~HHHHHHW........WHHHHHH~~~",
+  "~~~~~~~~HD........DH~~~~~~~~",
+  "~~~~~~~~HDDDD<DDDDDH~~~~~~~~",
+  "~~~~~~~~HHHHHHHHHHHH~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
 const floor5MapRaw: string[] = [
-  "WWWWWWWWWWWWWWWWWW",
-  "W................W",
-  "W.WWWWWWWWWWWWWW.W",
-  "W.W............W.W",
-  "W.W.X........X.W.W",
-  "W.W...WWWWWW...W.W",
-  "W.W...W....W...W.W",
-  "W.W...W.<..W...W.W",
-  "W.W...W..>.W...W.W",
-  "W.W...W....W...W.W",
-  "W.W...WW..WW...W.W",
-  "W.W.....@......W.W",
-  "W.W.X........X.W.W",
-  "W.W............W.W",
-  "W.WWWWWWWWWWWWWW.W",
-  "W................W",
-  "WWWWWWWWWWWWWWWWWW"
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~HHHHHHHHHHHH~~~~~~~~",
+  "~~~~~~~~HDDDD..>DDDH~~~~~~~~",
+  "~~~~~~~~HD..M..M..DH~~~~~~~~",
+  "~~~~HHHHHWW......WWHHHHH~~~~",
+  "~~~~HDDX............XDDH~~~~",
+  "~~~~HD...M........M...DH~~~~",
+  "~~~~HD................DH~~~~",
+  "~~~~HWW..M........M..WWH~~~~",
+  "~~~~HD................DH~~~~",
+  "~~~~HD.......@........DH~~~~",
+  "~~~~HD................DH~~~~",
+  "~~~~HWW..M........M..WWH~~~~",
+  "~~~~HD................DH~~~~",
+  "~~~~HD...M........M...DH~~~~",
+  "~~~~HDDX............XDDH~~~~",
+  "~~~~HHHHHWW......WWHHHHH~~~~",
+  "~~~~~~~~HD..M..M..DH~~~~~~~~",
+  "~~~~~~~~HDDDD..DDDDH~~~~~~~~",
+  "~~~~~~~~~HHHH<HHHHH~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
 const floor6MapRaw: string[] = [
-  "WWWWWWWWWWWWWWWWWW",
-  "W................W",
-  "W.WWWWWW..WWWWWW.W",
-  "W.W............W.W",
-  "W.W..X......X..W.W",
-  "W.W............W.W",
-  "W.W...WWWWWW...W.W",
-  "W.W...W....W...W.W",
-  "W.W...W.@..W...W.W",
-  "W.W...W....W...W.W",
-  "W.W...WW..WW...W.W",
-  "W.W............W.W",
-  "W.W..X......X..W.W",
-  "W.W............W.W",
-  "W.WWWWWW..WWWWWW.W",
-  "W.......<........W",
-  "WWWWWWWWWWWWWWWWWW"
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+  "~~~~~~~HHHHHHHHHHHHHH~~~~~~~",
+  "~~~~~~~HDDDDDDDDDDDDH~~~~~~~",
+  "~~~~~HHH..M......M..HHH~~~~~",
+  "~~~~~HDX............XDH~~~~~",
+  "~~~~~HD...W......W...DH~~~~~",
+  "~~~~HHD..M........M..DHH~~~~",
+  "~~~~HD................DH~~~~",
+  "~~~~HD.......@........DH~~~~",
+  "~~~~HD................DH~~~~",
+  "~~~~HHD..M........M..DHH~~~~",
+  "~~~~~HD...W......W...DH~~~~~",
+  "~~~~~HDX............XDH~~~~~",
+  "~~~~~HHH..M......M..HHH~~~~~",
+  "~~~~~~~HDDDD....DDDDH~~~~~~~",
+  "~~~~~~~~HHHHHBBHHHHH~~~~~~~~",
+  "~~~~~~~~~~~~~BB~~~~~~~~~~~~~",
+  "~~~~~~~~~~~~~BB~~~~~~~~~~~~~",
+  "~~~~~~~~~~~HHDDHH~~~~~~~~~~~",
+  "~~~~~~~~~~~HDDDDH~~~~~~~~~~~",
+  "~~~~~~~~~~~HH<HHH~~~~~~~~~~~",
+  "~~~~~~~~~~~~~~~~~~~~~~~~~~~~"
 ];
 
 export const dungeonAr: DungeonArea = {
   id: 'DUNGEON_AR',
   name: 'Torre da Miragem',
-  subtitle: 'Fortaleza Flutuante dos Ventos',
+  subtitle: 'Torre Celeste de Sacadas Abertas',
   theme: 'ar',
   entranceFloorId: 'DUNGEON_AR_1',
-  entranceSpawn: { x: 8, y: 14 },
+  entranceSpawn: { x: 13, y: 20 },
   floors: [
     {
       id: 'DUNGEON_AR_1',
       floorNumber: 1,
       name: 'Torre da Miragem - 1F',
-      subtitle: 'Nivel 1 - Base Terrestre da Torre',
+      subtitle: 'Nivel 1 - Atrium Aberto e Sacadas do Sul',
       map: floor1MapRaw.map(row => row.split('') as MapTile[]),
       stairs: [
         {
           tile: '>',
-          fromX: 8,
-          fromY: 2,
+          fromX: 13,
+          fromY: 3,
           targetMapId: 'DUNGEON_AR_2',
-          targetX: 2,
-          targetY: 14,
+          targetX: 13,
+          targetY: 19,
           sound: 'stairs'
         },
         {
           tile: '<',
-          fromX: 8,
-          fromY: 15,
+          fromX: 13,
+          fromY: 21,
           targetMapId: 'OVERWORLD',
           targetX: 130,
           targetY: 40,
@@ -160,10 +190,10 @@ export const dungeonAr: DungeonArea = {
         }
       ],
       chests: {
-        'DUNGEON_AR_1_5_4': { type: 'item', itemId: 'hi_pocao', name: 'Hi-Pocao Celestial' },
-        'DUNGEON_AR_1_12_4': { type: 'gold', gold: 600, name: '600 Moedas dos Ventos' },
-        'DUNGEON_AR_1_5_12': { type: 'item', itemId: 'eter', name: 'Eter Astral' },
-        'DUNGEON_AR_1_12_12': { type: 'gold', gold: 600, name: '600 Moedas dos Ventos' }
+        'DUNGEON_AR_1_18_3': { type: 'item', itemId: 'hi_pocao', name: 'Hi-Pocao Celestial' },
+        'DUNGEON_AR_1_6_9': { type: 'gold', gold: 600, name: '600 Moedas dos Ventos' },
+        'DUNGEON_AR_1_21_9': { type: 'item', itemId: 'eter', name: 'Eter Astral' },
+        'DUNGEON_AR_1_18_16': { type: 'gold', gold: 600, name: '600 Moedas dos Ventos' }
       },
       encounters: {
         expMult: 1.6,
@@ -177,31 +207,31 @@ export const dungeonAr: DungeonArea = {
       id: 'DUNGEON_AR_2',
       floorNumber: 2,
       name: 'Torre da Miragem - 2F',
-      subtitle: 'Nivel 2 - Galeria dos Ventos Ascendentes',
+      subtitle: 'Nivel 2 - Galeria das Nuvens e Sacadas Laterais',
       map: floor2MapRaw.map(row => row.split('') as MapTile[]),
       stairs: [
         {
           tile: '<',
-          fromX: 1,
-          fromY: 14,
+          fromX: 13,
+          fromY: 20,
           targetMapId: 'DUNGEON_AR_1',
-          targetX: 8,
-          targetY: 3,
+          targetX: 13,
+          targetY: 4,
           sound: 'stairs'
         },
         {
           tile: '>',
-          fromX: 15,
-          fromY: 15,
+          fromX: 13,
+          fromY: 2,
           targetMapId: 'DUNGEON_AR_3',
-          targetX: 15,
-          targetY: 1,
+          targetX: 4,
+          targetY: 10,
           sound: 'stairs'
         }
       ],
       chests: {
-        'DUNGEON_AR_2_4_4': { type: 'item', itemId: 'eter', name: 'Eter Cristalino do Ar' },
-        'DUNGEON_AR_2_13_4': { type: 'weapon', weaponId: 'adaga_mitril', name: 'Adaga das Rajadas' }
+        'DUNGEON_AR_2_4_10': { type: 'item', itemId: 'eter', name: 'Eter Cristalino do Ar' },
+        'DUNGEON_AR_2_23_10': { type: 'weapon', weaponId: 'adaga_mitril', name: 'Adaga das Rajadas' }
       },
       encounters: {
         expMult: 1.7,
@@ -215,31 +245,31 @@ export const dungeonAr: DungeonArea = {
       id: 'DUNGEON_AR_3',
       floorNumber: 3,
       name: 'Torre da Miragem - 3F',
-      subtitle: 'Nivel 3 - Nave de Levitacao Mecanica',
+      subtitle: 'Nivel 3 - Passarelas Suspensas sobre o Ceu',
       map: floor3MapRaw.map(row => row.split('') as MapTile[]),
       stairs: [
         {
           tile: '<',
-          fromX: 16,
-          fromY: 1,
+          fromX: 3,
+          fromY: 10,
           targetMapId: 'DUNGEON_AR_2',
-          targetX: 15,
-          targetY: 14,
+          targetX: 13,
+          targetY: 3,
           sound: 'stairs'
         },
         {
           tile: '>',
-          fromX: 1,
-          fromY: 1,
+          fromX: 24,
+          fromY: 10,
           targetMapId: 'DUNGEON_AR_4',
-          targetX: 6,
-          targetY: 8,
+          targetX: 13,
+          targetY: 18,
           sound: 'stairs'
         }
       ],
       chests: {
-        'DUNGEON_AR_3_8_8': { type: 'item', itemId: 'elixir', name: 'Elixir dos Quatro Ventos' },
-        'DUNGEON_AR_3_9_8': { type: 'gold', gold: 750, name: '750 Moedas Antigas' }
+        'DUNGEON_AR_3_13_4': { type: 'item', itemId: 'elixir', name: 'Elixir dos Quatro Ventos' },
+        'DUNGEON_AR_3_14_18': { type: 'gold', gold: 750, name: '750 Moedas Antigas' }
       },
       encounters: {
         expMult: 1.8,
@@ -253,33 +283,33 @@ export const dungeonAr: DungeonArea = {
       id: 'DUNGEON_AR_4',
       floorNumber: 4,
       name: 'Torre da Miragem - 4F',
-      subtitle: 'Nivel 4 - Jardins Suspensos das Nuvens',
+      subtitle: 'Nivel 4 - Terracos Aereos e Jardins das Nuvens',
       map: floor4MapRaw.map(row => row.split('') as MapTile[]),
       stairs: [
         {
           tile: '<',
-          fromX: 7,
-          fromY: 8,
+          fromX: 13,
+          fromY: 19,
           targetMapId: 'DUNGEON_AR_3',
-          targetX: 2,
-          targetY: 1,
+          targetX: 23,
+          targetY: 10,
           sound: 'stairs'
         },
         {
           tile: '>',
-          fromX: 10,
-          fromY: 8,
+          fromX: 15,
+          fromY: 2,
           targetMapId: 'DUNGEON_AR_5',
-          targetX: 7,
-          targetY: 7,
+          targetX: 13,
+          targetY: 18,
           sound: 'stairs'
         }
       ],
       chests: {
-        'DUNGEON_AR_4_4_4': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix Celeste' },
-        'DUNGEON_AR_4_13_4': { type: 'gold', gold: 850, name: '850 Moedas Celestes' },
-        'DUNGEON_AR_4_4_12': { type: 'item', itemId: 'eter', name: 'Eter Puro das Nuvens' },
-        'DUNGEON_AR_4_13_12': { type: 'weapon', weaponId: 'espada_flamejante', name: 'Lamina Eolica' }
+        'DUNGEON_AR_4_6_5': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix Celeste' },
+        'DUNGEON_AR_4_21_5': { type: 'gold', gold: 850, name: '850 Moedas Celestes' },
+        'DUNGEON_AR_4_5_16': { type: 'item', itemId: 'eter', name: 'Eter Puro das Nuvens' },
+        'DUNGEON_AR_4_22_16': { type: 'weapon', weaponId: 'espada_flamejante', name: 'Lamina Eolica' }
       },
       encounters: {
         expMult: 1.85,
@@ -293,33 +323,33 @@ export const dungeonAr: DungeonArea = {
       id: 'DUNGEON_AR_5',
       floorNumber: 5,
       name: 'Torre da Miragem - 5F',
-      subtitle: 'Nivel 5 - Observatorio dos Quatro Ventos',
+      subtitle: 'Nivel 5 - Observatorio Aberto dos Ventos',
       map: floor5MapRaw.map(row => row.split('') as MapTile[]),
       stairs: [
         {
           tile: '<',
-          fromX: 8,
-          fromY: 7,
+          fromX: 13,
+          fromY: 19,
           targetMapId: 'DUNGEON_AR_4',
-          targetX: 11,
-          targetY: 8,
+          targetX: 14,
+          targetY: 2,
           sound: 'stairs'
         },
         {
           tile: '>',
-          fromX: 9,
-          fromY: 8,
+          fromX: 15,
+          fromY: 2,
           targetMapId: 'DUNGEON_AR_6',
-          targetX: 8,
-          targetY: 14,
+          targetX: 13,
+          targetY: 19,
           sound: 'stairs'
         }
       ],
       chests: {
-        'DUNGEON_AR_5_4_4': { type: 'item', itemId: 'elixir', name: 'Elixir do Firmamento' },
-        'DUNGEON_AR_5_13_4': { type: 'gold', gold: 1000, name: '1000 Moedas Celestiais' },
-        'DUNGEON_AR_5_4_12': { type: 'weapon', weaponId: 'cajado_anciao', name: 'Cajado Tempestuoso' },
-        'DUNGEON_AR_5_13_12': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix Ancestral' }
+        'DUNGEON_AR_5_7_5': { type: 'item', itemId: 'elixir', name: 'Elixir do Firmamento' },
+        'DUNGEON_AR_5_20_5': { type: 'gold', gold: 1000, name: '1000 Moedas Celestiais' },
+        'DUNGEON_AR_5_7_15': { type: 'weapon', weaponId: 'cajado_anciao', name: 'Cajado Tempestuoso' },
+        'DUNGEON_AR_5_20_15': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix Ancestral' }
       },
       encounters: {
         expMult: 1.9,
@@ -332,8 +362,8 @@ export const dungeonAr: DungeonArea = {
       miniBoss: {
         id: 'mini_boss_ar',
         name: 'Vento Tempestuoso',
-        x: 8,
-        y: 11,
+        x: 13,
+        y: 10,
         type: 'boss_ar',
         isMiniBoss: true,
         stats: { hp: 6800, maxHp: 6800, mp: 220, maxMp: 220, sp: 0, maxSp: 100, batPwr: 76, def: 42, magDef: 48, mBlock: 30, vel: 19, vigor: 46, magPwr: 64, mov: 3, for: 46, int: 64 },
@@ -352,19 +382,19 @@ export const dungeonAr: DungeonArea = {
       stairs: [
         {
           tile: '<',
-          fromX: 8,
-          fromY: 15,
+          fromX: 13,
+          fromY: 20,
           targetMapId: 'DUNGEON_AR_5',
-          targetX: 9,
-          targetY: 9,
+          targetX: 14,
+          targetY: 2,
           sound: 'stairs'
         }
       ],
       chests: {
-        'DUNGEON_AR_6_5_4': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix Mitica' },
-        'DUNGEON_AR_6_12_4': { type: 'weapon', weaponId: 'espada_flamejante', name: 'Espada do Dragao Celeste' },
-        'DUNGEON_AR_6_5_12': { type: 'gold', gold: 1200, name: '1200 Moedas de Tiamat' },
-        'DUNGEON_AR_6_12_12': { type: 'item', itemId: 'elixir', name: 'Elixir Supremo do Ar' }
+        'DUNGEON_AR_6_7_4': { type: 'item', itemId: 'fenix', name: 'Pena de Fenix Mitica' },
+        'DUNGEON_AR_6_20_4': { type: 'weapon', weaponId: 'espada_flamejante', name: 'Espada do Dragao Celeste' },
+        'DUNGEON_AR_6_7_12': { type: 'gold', gold: 1200, name: '1200 Moedas de Tiamat' },
+        'DUNGEON_AR_6_20_12': { type: 'item', itemId: 'elixir', name: 'Elixir Supremo do Ar' }
       },
       encounters: {
         expMult: 2.1,
@@ -377,7 +407,7 @@ export const dungeonAr: DungeonArea = {
       boss: {
         id: 'boss_ar',
         name: 'Tiamat - O Dragao das Tempestades',
-        x: 8,
+        x: 13,
         y: 8,
         type: 'boss_ar',
         isBoss: true,

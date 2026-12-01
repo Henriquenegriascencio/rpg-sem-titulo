@@ -35,6 +35,7 @@ export type DungeonFloorConfig = {
   };
   isBossFloor?: boolean;
   boss?: Enemy;
+  extraBosses?: Enemy[];
   isMiniBossFloor?: boolean;
   miniBoss?: Enemy;
 };

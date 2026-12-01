@@ -593,17 +593,17 @@ export const ENEMY_EXCLUSIVE_EQUIPMENT: Record<string, EquipmentItem[]> = {
   ],
   boss_chaos: [
     {
-      id: 'drop_boss_chaos_wep',
-      name: 'Lamina da Entropia Final',
-      slot: 'rHand',
-      batPwr: 60,
+      id: 'drop_boss_chaos_armor',
+      name: 'Armadura Real do Eclipse Eterno',
+      slot: 'body',
+      defense: 64,
+      magDef: 48,
       vigor: 14,
       magPwr: 14,
-      defense: 12,
-      magDef: 12,
-      speed: 10,
-      icon: 'weapon',
-      desc: 'Arma lendaria capaz de rasgar o continuum do tempo e espaco'
+      speed: 12,
+      mBlock: 24,
+      icon: 'body',
+      desc: 'Vestimenta real purificada apos libertar o Rei de Cornelia da posse de Chaos'
     }
   ],
   mimico_bau: [
@@ -825,7 +825,9 @@ export const rollCombatLoot = (enemies: DefeatedEnemyInfo[]): RolledLoot => {
 
     // Identificar chave de loot
     let lookupKey = rawType;
-    if (enemyId.startsWith('mini_boss_')) {
+    if (enemyId.startsWith('rematch_boss_')) {
+      lookupKey = enemyId.replace('rematch_', '');
+    } else if (enemyId.startsWith('mini_boss_')) {
       lookupKey = enemyId;
     } else if (enemyId.startsWith('boss_') || enemyId === 'boss') {
       lookupKey = enemyId;
@@ -901,7 +903,9 @@ export const getEnemyTacticalTraits = (
   const enemyId = enemy.id || '';
 
   let lookupKey = rawType;
-  if (enemyId.startsWith('mini_boss_')) {
+  if (enemyId.startsWith('rematch_boss_')) {
+    lookupKey = enemyId.replace('rematch_', '');
+  } else if (enemyId.startsWith('mini_boss_')) {
     lookupKey = enemyId;
   } else if (enemyId.startsWith('boss_') || enemyId === 'boss') {
     lookupKey = enemyId;

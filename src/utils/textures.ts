@@ -164,6 +164,17 @@ export interface ExplorationTextures {
   floorDesafio: HTMLCanvasElement;
   wallDesafio: HTMLCanvasElement;
   wallDesafioBanner?: HTMLCanvasElement;
+  floorArenaDesafio?: HTMLCanvasElement;
+  gateDesafioClosed?: HTMLCanvasElement;
+  gateDesafioOpen?: HTMLCanvasElement;
+  floorPrisonDesafio?: HTMLCanvasElement;
+  wallPrisonDesafio?: HTMLCanvasElement;
+  wallPrisonChainDesafio?: HTMLCanvasElement;
+  prisonBarsDesafio?: HTMLCanvasElement;
+  prisonGateClosedDesafio?: HTMLCanvasElement;
+  prisonGateOpenDesafio?: HTMLCanvasElement;
+  prisonTrapDesafio?: HTMLCanvasElement;
+  prisonTrapDisarmedDesafio?: HTMLCanvasElement;
   floorTerra: HTMLCanvasElement;
   wallTerra: HTMLCanvasElement;
   wallTerraCrystal?: HTMLCanvasElement;
@@ -183,9 +194,16 @@ export interface ExplorationTextures {
   floorAr: HTMLCanvasElement;
   wallAr: HTMLCanvasElement;
   wallArGlyph?: HTMLCanvasElement;
+  cloudsArFrames?: HTMLCanvasElement[];
+  floorBalconyAr?: HTMLCanvasElement;
+  pillarAr?: HTMLCanvasElement;
+  balconyRailAr?: HTMLCanvasElement;
+  bridgeArH?: HTMLCanvasElement;
+  bridgeArV?: HTMLCanvasElement;
   floorFinal: HTMLCanvasElement;
   wallFinal: HTMLCanvasElement;
   wallFinalSkull?: HTMLCanvasElement;
+  healingCrystalFinal?: HTMLCanvasElement;
   // Hazard & Special Dungeon Tiles
   lavaFloor: HTMLCanvasElement;
   lavaFrames?: HTMLCanvasElement[];
@@ -4325,6 +4343,195 @@ export const generateTextures = (tileSize: number): ExplorationTextures => {
     ctx.fillRect(tileSize * 0.5 - 1, 12, 2, 4);
   });
 
+  // 43b. COLISEU DOS DESAFIOS (Arena Sand, Ceremonial Gate) & PRISAO SECRETA (Prison Cells, Bars & Traps)
+  const floorArenaDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = '#b47b3a';
+    ctx.fillRect(0, 0, tileSize, tileSize);
+    drawDitherPatch(ctx, 0, 0, tileSize, tileSize, '#d49b54', 1, 1);
+    drawDitherPatch(ctx, 2, 2, tileSize - 4, tileSize - 4, '#925b24', 2, 2);
+    // Scattered battle pebbles & sand ripples
+    ctx.fillStyle = '#eab676';
+    ctx.fillRect(5, 8, 6, 1);
+    ctx.fillRect(19, 21, 7, 1);
+    ctx.fillRect(10, 27, 4, 1);
+    ctx.fillStyle = '#784418';
+    ctx.fillRect(8, 14, 2, 2);
+    ctx.fillRect(24, 6, 2, 2);
+    ctx.fillRect(14, 24, 3, 1);
+  });
+
+  const gateDesafioClosed = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(wallDesafio, 0, 0);
+    // Stone arch frame
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(3, 3, tileSize - 6, tileSize - 3);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(4, 4, tileSize - 8, 3);
+    ctx.fillRect(4, 4, 3, tileSize - 4);
+    ctx.fillRect(tileSize - 7, 4, 3, tileSize - 4);
+    // Heavy wrought-iron gate bars with golden emblem
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(7, 7, tileSize - 14, tileSize - 7);
+    for (let gx = 8; gx <= tileSize - 10; gx += 4) {
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(gx, 7, 2, tileSize - 7);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(gx, 7, 1, tileSize - 7);
+    }
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(7, 14, tileSize - 14, 3);
+    ctx.fillRect(7, 24, tileSize - 14, 2);
+    // Imperial golden crest lock
+    drawBeveledBlock(ctx, tileSize * 0.5 - 4, 12, 8, 8, '#eab308', '#fef08a', '#a16207', '#451a03');
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(tileSize * 0.5 - 1, 15, 2, 2);
+  });
+
+  const gateDesafioOpen = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(floorDesafio, 0, 0);
+    // Dark stone pillars on left & right edge showing open archway
+    drawBeveledBlock(ctx, 0, 0, 5, tileSize, '#cbd5e1', '#ffffff', '#64748b', '#1e293b');
+    drawBeveledBlock(ctx, tileSize - 5, 0, 5, tileSize, '#cbd5e1', '#ffffff', '#64748b', '#1e293b');
+    ctx.fillStyle = '#ca8a04';
+    ctx.fillRect(0, 0, tileSize, 3);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.fillRect(5, 3, tileSize - 10, 4);
+  });
+
+  const floorPrisonDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, tileSize, tileSize);
+    const half = Math.floor(tileSize * 0.5);
+    drawBeveledBlock(ctx, 1, 1, half - 1, half - 1, '#263042', '#3a475e', '#172030', '#090d16');
+    drawBeveledBlock(ctx, half, 1, tileSize - half - 1, half - 1, '#1e2838', '#334155', '#131b29', '#090d16');
+    drawBeveledBlock(ctx, 1, half, half - 1, tileSize - half - 1, '#1e2838', '#334155', '#131b29', '#090d16');
+    drawBeveledBlock(ctx, half, half, tileSize - half - 1, tileSize - half - 1, '#263042', '#3a475e', '#172030', '#090d16');
+    drawDitherPatch(ctx, 3, 3, tileSize - 6, tileSize - 6, '#141c2b', 1, 2);
+    // Subtle moss & crack accents
+    ctx.fillStyle = '#1e3a2f';
+    ctx.fillRect(4, 24, 3, 2);
+    ctx.fillRect(22, 6, 4, 2);
+  });
+
+  const wallPrisonDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.fillStyle = '#050810';
+    ctx.fillRect(0, 0, tileSize, tileSize);
+    for (let y = 0; y < tileSize; y += 11) {
+      const off = (Math.floor(y / 11) % 2) * 8;
+      drawBeveledBlock(ctx, 1, y + 1, 14 + off, 9, '#2b3447', '#475569', '#161e2e', '#090d16');
+      if (16 + off < tileSize - 1) {
+        drawBeveledBlock(ctx, 16 + off, y + 1, tileSize - 17 - off, 9, '#242d3d', '#3e4c63', '#121824', '#090d16');
+      }
+    }
+    // Top iron trim rivets
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, tileSize, 3);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(4, 1, 2, 1);
+    ctx.fillRect(15, 1, 2, 1);
+    ctx.fillRect(26, 1, 2, 1);
+  });
+
+  const wallPrisonChainDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(wallPrisonDesafio, 0, 0);
+    // Iron bracket & hanging prison shackles
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(7, 7, tileSize - 14, 4);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(8, 8, tileSize - 16, 2);
+    // Left & right hanging chains
+    for (const cx of [10, tileSize - 12]) {
+      for (let cy = 11; cy < 23; cy += 3) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(cx - 1, cy, 4, 3);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(cx, cy, 2, 2);
+      }
+      // Shackle cuff
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(cx - 2, 23, 6, 4);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(cx - 1, 23, 4, 1);
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(cx, 25, 2, 2);
+    }
+  });
+
+  const prisonBarsDesafio = createTileCanvas(tileSize, (ctx) => {
+    // Transparent gaps so prison stone floor shows behind iron bars
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 3, tileSize, 4);
+    ctx.fillRect(0, tileSize - 6, tileSize, 4);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 4, tileSize, 2);
+    ctx.fillRect(0, tileSize - 5, tileSize, 2);
+
+    for (let bx = 3; bx < tileSize - 2; bx += 6) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(bx - 1, 0, 4, tileSize);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(bx, 0, 2, tileSize);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(bx, 0, 1, tileSize);
+    }
+  });
+
+  const prisonGateClosedDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(prisonBarsDesafio, 0, 0);
+    // Center iron crossbar & heavy padlock
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, tileSize * 0.5 - 3, tileSize, 6);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, tileSize * 0.5 - 2, tileSize, 4);
+    drawBeveledBlock(ctx, tileSize * 0.5 - 4, tileSize * 0.5 - 4, 8, 9, '#d97706', '#fde047', '#92400e', '#451a03');
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(tileSize * 0.5 - 1, tileSize * 0.5 - 1, 2, 4);
+  });
+
+  const prisonGateOpenDesafio = createTileCanvas(tileSize, (ctx) => {
+    // Side iron hinges indicating opened cell doorway
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, 5, tileSize);
+    ctx.fillRect(tileSize - 5, 0, 5, tileSize);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(1, 0, 3, tileSize);
+    ctx.fillRect(tileSize - 4, 0, 3, tileSize);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(1, 0, 1, tileSize);
+    ctx.fillRect(tileSize - 4, 0, 1, tileSize);
+  });
+
+  const prisonTrapDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(floorPrisonDesafio, 0, 0);
+    // Recessed iron trap plate with metallic spike holes
+    drawBeveledBlock(ctx, 5, 5, tileSize - 10, tileSize - 10, '#334155', '#475569', '#1e293b', '#090d16');
+    const pts = [
+      [9, 9],
+      [tileSize - 11, 9],
+      [9, tileSize - 11],
+      [tileSize - 11, tileSize - 11],
+      [tileSize * 0.5 - 1, tileSize * 0.5 - 1],
+    ];
+    for (const [sx, sy] of pts) {
+      ctx.fillStyle = '#090d16';
+      ctx.fillRect(sx - 1, sy - 1, 5, 5);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(sx, sy, 3, 3);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(sx + 1, sy, 1, 2);
+    }
+  });
+
+  const prisonTrapDisarmedDesafio = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(floorPrisonDesafio, 0, 0);
+    // Flat disarmed plate with safe brass pin
+    drawBeveledBlock(ctx, 6, 6, tileSize - 12, tileSize - 12, '#1e293b', '#334155', '#0f172a', '#090d16');
+    ctx.fillStyle = '#a16207';
+    ctx.fillRect(tileSize * 0.5 - 2, tileSize * 0.5 - 2, 4, 4);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(tileSize * 0.5 - 1, tileSize * 0.5 - 1, 2, 2);
+  });
+
   // 44. SANTUARIO DA TERRA (Ancient granite crypt with roots & emerald crystals)
   const floorTerra = createTileCanvas(tileSize, (ctx) => {
     drawBeveledBlock(ctx, 0, 0, tileSize, tileSize, '#3b3733', '#57534e', '#1c1917', '#090d16');
@@ -5060,22 +5267,137 @@ export const generateTextures = (tileSize: number): ExplorationTextures => {
     ctx.fillRect(tileSize * 0.5, tileSize * 0.5 - 1, 1, 1);
   });
 
-  const cloudsFloor = createTileCanvas(tileSize, (ctx) => {
-    ctx.fillStyle = '#0284c7';
-    ctx.fillRect(0, 0, tileSize, tileSize);
-    drawDitherPatch(ctx, 0, tileSize * 0.5, tileSize, tileSize * 0.5, '#0369a1', 2, 1);
+  const cloudsArFrames = [0, 1, 2].map((f) =>
+    createTileCanvas(tileSize, (ctx) => {
+      const shift = f * 5;
+      // Bright airy sky gradient
+      ctx.fillStyle = '#0ea5e9';
+      ctx.fillRect(0, 0, tileSize, tileSize);
+      drawDitherPatch(ctx, 0, Math.floor(tileSize * 0.45), tileSize, Math.floor(tileSize * 0.55), '#0284c7', 2, 1);
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.beginPath();
-    ctx.arc(tileSize * 0.35, tileSize * 0.58, 10, 0, Math.PI * 2);
-    ctx.arc(tileSize * 0.65, tileSize * 0.48, 12, 0, Math.PI * 2);
-    ctx.fill();
+      // Drifting sunlit cloud billows
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.arc((tileSize * 0.28 + shift) % (tileSize + 10) - 4, tileSize * 0.62, 10, 0, Math.PI * 2);
+      ctx.arc((tileSize * 0.72 + shift) % (tileSize + 10) - 4, tileSize * 0.48, 11, 0, Math.PI * 2);
+      ctx.fill();
 
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc((tileSize * 0.28 + shift) % (tileSize + 10) - 4, tileSize * 0.54, 9, 0, Math.PI * 2);
+      ctx.arc((tileSize * 0.72 + shift) % (tileSize + 10) - 4, tileSize * 0.40, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect((6 + f * 4) % (tileSize - 6), 5, 5, 2);
+      ctx.fillRect((18 + f * 3) % (tileSize - 6), tileSize - 7, 6, 2);
+    })
+  );
+  const cloudsFloor = cloudsArFrames[0];
+
+  // Sunlit Open-Air Sky Terrace / Balcony Floor (D)
+  const floorBalconyAr = createTileCanvas(tileSize, (ctx) => {
+    drawBeveledBlock(ctx, 0, 0, tileSize, tileSize, '#fef3c7', '#ffffff', '#d97706', '#92400e');
+    drawDitherPatch(ctx, 3, 3, tileSize - 6, tileSize - 6, '#fde68a', 2, 1);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(4, 4, tileSize - 8, tileSize - 8);
     ctx.fillStyle = '#ffffff';
+    ctx.fillRect(6, 6, 6, 2);
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(tileSize * 0.5 - 1, tileSize * 0.5 - 1, 2, 2);
+  });
+
+  // Fluted Celestial Marble Pillar (M) on Ar floor
+  const pillarAr = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(floorAr, 0, 0);
+    drawBeveledBlock(ctx, 3, tileSize - 7, tileSize - 6, 6, '#e2e8f0', '#ffffff', '#64748b', '#0369a1');
+    drawBeveledBlock(ctx, 3, 1, tileSize - 6, 6, '#fef3c7', '#ffffff', '#d97706', '#0369a1');
+    drawBeveledBlock(ctx, 6, 7, tileSize - 12, tileSize - 14, '#f8fafc', '#ffffff', '#94a3b8', '#475569');
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(9, 8, 2, tileSize - 16);
+    ctx.fillRect(tileSize - 11, 8, 2, tileSize - 16);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(6, 7, tileSize - 12, 2);
+    ctx.fillRect(6, tileSize - 9, tileSize - 12, 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(tileSize * 0.5 - 2, tileSize * 0.5 - 2, 4, 4);
+  });
+
+  // Open-Air Marble Balustrade Railing (H) looking out over sky/clouds
+  const balconyRailAr = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(cloudsFloor, 0, 0);
+    // Stone terrace lip & shadow underneath
+    ctx.fillStyle = 'rgba(2, 132, 199, 0.35)';
+    ctx.fillRect(0, tileSize - 6, tileSize, 6);
+    drawBeveledBlock(ctx, 0, tileSize - 10, tileSize, 6, '#cbd5e1', '#f8fafc', '#64748b', '#0369a1');
+    // Baluster posts showing sky behind
+    for (const bx of [3, 10, 17, 24]) {
+      if (bx + 4 < tileSize) {
+        drawBeveledBlock(ctx, bx, 8, 4, tileSize - 16, '#f8fafc', '#ffffff', '#94a3b8', '#334155');
+      }
+    }
+    // Gold-trimmed marble top handrail
+    drawBeveledBlock(ctx, 0, 5, tileSize, 5, '#fef3c7', '#ffffff', '#d97706', '#78350f');
+  });
+
+  // Celestial Sky-Bridges (B) over clouds
+  const bridgeArH = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(cloudsFloor, 0, 0);
+    const deckY = Math.floor(tileSize * 0.14);
+    const deckH = Math.floor(tileSize * 0.72);
+    ctx.fillStyle = 'rgba(3, 105, 161, 0.4)';
+    ctx.fillRect(0, deckY + 2, tileSize, deckH + 2);
+    drawBeveledBlock(ctx, 0, deckY, tileSize, deckH, '#f8fafc', '#ffffff', '#94a3b8', '#0284c7');
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(0, deckY + 1, tileSize, 2);
+    ctx.fillRect(0, deckY + deckH - 3, tileSize, 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(tileSize * 0.5 - 2, deckY + Math.floor(deckH * 0.5) - 1, 4, 2);
+  });
+
+  const bridgeArV = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(cloudsFloor, 0, 0);
+    const deckX = Math.floor(tileSize * 0.14);
+    const deckW = Math.floor(tileSize * 0.72);
+    ctx.fillStyle = 'rgba(3, 105, 161, 0.4)';
+    ctx.fillRect(deckX + 2, 0, deckW + 2, tileSize);
+    drawBeveledBlock(ctx, deckX, 0, deckW, tileSize, '#f8fafc', '#ffffff', '#94a3b8', '#0284c7');
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(deckX + 1, 0, 2, tileSize);
+    ctx.fillRect(deckX + deckW - 3, 0, 2, tileSize);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(deckX + Math.floor(deckW * 0.5) - 1, tileSize * 0.5 - 2, 2, 4);
+  });
+
+  // Sacred Healing Crystal (N) for Final Dungeon checkpoints
+  const healingCrystalFinal = createTileCanvas(tileSize, (ctx) => {
+    ctx.drawImage(floorFinal, 0, 0);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
     ctx.beginPath();
-    ctx.arc(tileSize * 0.35, tileSize * 0.52, 9.5, 0, Math.PI * 2);
-    ctx.arc(tileSize * 0.65, tileSize * 0.42, 11.5, 0, Math.PI * 2);
+    ctx.arc(tileSize * 0.5, tileSize * 0.54, 13, 0, Math.PI * 2);
     ctx.fill();
+    // Pedestal
+    drawBeveledBlock(ctx, 6, tileSize - 10, tileSize - 12, 8, '#334155', '#94a3b8', '#0f172a', '#020005');
+    // Glowing diamond crystal
+    ctx.fillStyle = '#0284c7';
+    ctx.beginPath();
+    ctx.moveTo(tileSize * 0.5, 3);
+    ctx.lineTo(tileSize * 0.78, tileSize * 0.48);
+    ctx.lineTo(tileSize * 0.5, tileSize - 9);
+    ctx.lineTo(tileSize * 0.22, tileSize * 0.48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(tileSize * 0.5, 5);
+    ctx.lineTo(tileSize * 0.68, tileSize * 0.48);
+    ctx.lineTo(tileSize * 0.5, tileSize - 11);
+    ctx.lineTo(tileSize * 0.32, tileSize * 0.48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(tileSize * 0.5 - 2, 9, 3, 9);
   });
 
   // 50. BOSS ALTAR TILES (@)
@@ -5301,6 +5623,17 @@ export const generateTextures = (tileSize: number): ExplorationTextures => {
     floorDesafio,
     wallDesafio,
     wallDesafioBanner,
+    floorArenaDesafio,
+    gateDesafioClosed,
+    gateDesafioOpen,
+    floorPrisonDesafio,
+    wallPrisonDesafio,
+    wallPrisonChainDesafio,
+    prisonBarsDesafio,
+    prisonGateClosedDesafio,
+    prisonGateOpenDesafio,
+    prisonTrapDesafio,
+    prisonTrapDisarmedDesafio,
     floorTerra,
     wallTerra,
     wallTerraCrystal,
@@ -5320,9 +5653,16 @@ export const generateTextures = (tileSize: number): ExplorationTextures => {
     floorAr,
     wallAr,
     wallArGlyph,
+    cloudsArFrames,
+    floorBalconyAr,
+    pillarAr,
+    balconyRailAr,
+    bridgeArH,
+    bridgeArV,
     floorFinal,
     wallFinal,
     wallFinalSkull,
+    healingCrystalFinal,
     // Hazards & Altars
     lavaFloor,
     lavaFrames,
@@ -5661,6 +6001,8 @@ export const generateCombatTextures = (): Record<MapId, CombatEnvironmentTexture
     DUNGEON_FINAL_1: dungeonFinal,
     DUNGEON_FINAL_2: dungeonFinal,
     DUNGEON_FINAL_3: dungeonFinal,
+    DUNGEON_FINAL_4: dungeonFinal,
+    DUNGEON_FINAL_5: dungeonFinal,
     DUNGEON_FOGO: dungeonFogo,
     DUNGEON_AGUA: dungeonAgua,
     DUNGEON_AR: dungeonAr,

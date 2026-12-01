@@ -353,13 +353,14 @@ export const normalizeEnemyType = (type?: string): string => {
   const t = type.toLowerCase().trim();
 
   // 1. CHEFES E MINI-CHEFES - Prioridade maxima para evitar falso positivo com monstros comuns (ex: Tiamat conter dragao)
+  if (t === 'boss_chaos' || t.includes('boss_chaos')) return 'boss_chaos';
   if (t === 'boss_final' || t === 'mini_boss_final' || t.startsWith('boss_final') || t.startsWith('mini_boss_final') || t === 'chaos') return 'boss_final';
-  if (t === 'boss_ar' || t === 'mini_boss_ar' || t.startsWith('boss_ar') || t.startsWith('mini_boss_ar') || t === 'tiamat') return 'boss_ar';
-  if (t === 'boss_agua' || t === 'mini_boss_agua' || t.startsWith('boss_agua') || t.startsWith('mini_boss_agua') || t === 'kraken') return 'boss_agua';
-  if (t === 'boss_fogo' || t === 'mini_boss_fogo' || t.startsWith('boss_fogo') || t.startsWith('mini_boss_fogo') || t === 'marilith') return 'boss_fogo';
-  if (t === 'boss_terra' || t === 'mini_boss_terra' || t.startsWith('boss_terra') || t.startsWith('mini_boss_terra') || t === 'lich') return 'boss_terra';
-  if (t === 'boss_desafio' || t === 'mini_boss_desafio' || t.startsWith('boss_desafio') || t.startsWith('mini_boss_desafio')) return 'boss_desafio';
-  if (t === 'boss_preludio' || t === 'mini_boss_preludio' || t.startsWith('boss_preludio') || t.startsWith('mini_boss_preludio')) return 'boss_preludio';
+  if (t === 'boss_ar' || t === 'mini_boss_ar' || t.includes('boss_ar') || t === 'tiamat') return 'boss_ar';
+  if (t === 'boss_agua' || t === 'mini_boss_agua' || t.includes('boss_agua') || t === 'kraken') return 'boss_agua';
+  if (t === 'boss_fogo' || t === 'mini_boss_fogo' || t.includes('boss_fogo') || t === 'marilith') return 'boss_fogo';
+  if (t === 'boss_terra' || t === 'mini_boss_terra' || t.includes('boss_terra') || t === 'lich') return 'boss_terra';
+  if (t === 'boss_desafio' || t === 'mini_boss_desafio' || t.includes('boss_desafio')) return 'boss_desafio';
+  if (t === 'boss_preludio' || t === 'mini_boss_preludio' || t.includes('boss_preludio')) return 'boss_preludio';
   if (t === 'boss') return 'boss_final';
 
   // 2. INIMIGOS ESPECIAIS E RAROS
@@ -1020,19 +1021,30 @@ export const EnemyPortrait: React.FC<EnemyPortraitProps> = ({
         );
 
       case 'boss_ar':
+        return (
+          <svg viewBox="0 0 64 64" className="w-full h-full" style={{ imageRendering: 'pixelated' }}>
+            <rect width="64" height="64" fill="#0c4a6e" />
+            <circle cx="32" cy="32" r="26" fill="#38bdf8" opacity="0.25" />
+            <path d="M 20 20 Q 8 6 10 2 Q 18 8 26 14" fill="#eab308" stroke="#a16207" strokeWidth="1.5" />
+            <path d="M 44 20 Q 56 6 54 2 Q 46 8 38 14" fill="#eab308" stroke="#a16207" strokeWidth="1.5" />
+            <path d="M 18 16 Q 32 10 46 16 L 50 36 Q 44 56 32 60 Q 20 56 14 36 Z" fill="#f8fafc" stroke="#0284c7" strokeWidth="2" />
+            <circle cx="28" cy="32" r="3" fill="#f59e0b" />
+            <circle cx="36" cy="32" r="3" fill="#f59e0b" />
+            <path d="M 26 44 Q 32 50 38 44" stroke="#0284c7" strokeWidth="2" fill="none" />
+          </svg>
+        );
+
       case 'boss_chaos':
         return (
           <svg viewBox="0 0 64 64" className="w-full h-full" style={{ imageRendering: 'pixelated' }}>
-            <rect width="64" height="64" fill="#1e1b4b" />
-            <circle cx="32" cy="32" r="28" fill="#6366f1" opacity="0.3" />
-            <path d="M 20 20 Q 8 6 10 2 Q 18 8 26 14" fill="#eab308" stroke="#a16207" strokeWidth="1.5" />
-            <path d="M 44 20 Q 56 6 54 2 Q 46 8 38 14" fill="#eab308" stroke="#a16207" strokeWidth="1.5" />
-            <path d="M 18 16 Q 32 10 46 16 L 50 36 Q 44 56 32 60 Q 20 56 14 36 Z" fill="#4338ca" stroke="#312e81" strokeWidth="2" />
-            <circle cx="28" cy="32" r="3" fill="#facc15" />
-            <circle cx="36" cy="32" r="3" fill="#facc15" />
-            <circle cx="28" cy="32" r="1.5" fill="#dc2626" />
-            <circle cx="36" cy="32" r="1.5" fill="#dc2626" />
-            <path d="M 26 44 Q 32 50 38 44" stroke="#facc15" strokeWidth="2" fill="none" />
+            <rect width="64" height="64" fill="#1b072e" />
+            <circle cx="32" cy="32" r="28" fill="#dc2626" opacity="0.25" />
+            <path d="M 10 64 L 18 28 L 46 28 L 54 64 Z" fill="#7f1d1d" stroke="#450a0a" strokeWidth="1.5" />
+            <circle cx="32" cy="28" r="11" fill="#312e81" stroke="#a855f7" strokeWidth="1.5" />
+            <path d="M 18 18 L 23 8 L 28 16 L 32 6 L 36 16 L 41 8 L 46 18 Z" fill="#facc15" stroke="#a16207" strokeWidth="1" />
+            <circle cx="27" cy="28" r="2.5" fill="#ef4444" />
+            <circle cx="37" cy="28" r="2.5" fill="#ef4444" />
+            <circle cx="32" cy="46" r="4" fill="#ef4444" stroke="#facc15" strokeWidth="1.5" />
           </svg>
         );
 

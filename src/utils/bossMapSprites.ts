@@ -137,18 +137,19 @@ function applyPixelOutline(ctx: CanvasRenderingContext2D, outlineHex = '#090d16'
 }
 
 function resolveBossSpriteKey(enemyId: string, enemyType: string): string {
+  if (enemyId === 'boss_chaos' || enemyType === 'boss_chaos') return 'boss_chaos';
   if (enemyId === 'mini_boss_preludio' || enemyType === 'mini_boss_preludio') return 'mini_boss_preludio';
   if (enemyId === 'boss_preludio' || enemyType === 'boss_preludio') return 'boss_preludio';
   if (enemyId === 'mini_boss_desafio' || enemyType === 'mini_boss_desafio') return 'mini_boss_desafio';
   if (enemyId === 'boss_desafio' || enemyType === 'boss_desafio') return 'boss_desafio';
   if (enemyId === 'mini_boss_terra' || enemyType === 'mini_boss_terra') return 'mini_boss_terra';
-  if (enemyId === 'boss_terra' || enemyType === 'boss_terra') return 'boss_terra';
+  if (enemyId === 'boss_terra' || enemyId === 'rematch_boss_terra' || enemyType === 'boss_terra') return 'boss_terra';
   if (enemyId === 'mini_boss_fogo' || enemyType === 'mini_boss_fogo') return 'mini_boss_fogo';
-  if (enemyId === 'boss_fogo' || enemyType === 'boss_fogo') return 'boss_fogo';
+  if (enemyId === 'boss_fogo' || enemyId === 'rematch_boss_fogo' || enemyType === 'boss_fogo') return 'boss_fogo';
   if (enemyId === 'mini_boss_agua' || enemyType === 'mini_boss_agua') return 'mini_boss_agua';
-  if (enemyId === 'boss_agua' || enemyType === 'boss_agua') return 'boss_agua';
+  if (enemyId === 'boss_agua' || enemyId === 'rematch_boss_agua' || enemyType === 'boss_agua') return 'boss_agua';
   if (enemyId === 'mini_boss_ar' || enemyType === 'mini_boss_ar') return 'mini_boss_ar';
-  if (enemyId === 'boss_ar' || enemyType === 'boss_ar') return 'boss_ar';
+  if (enemyId === 'boss_ar' || enemyId === 'rematch_boss_ar' || enemyType === 'boss_ar') return 'boss_ar';
   if (enemyId === 'mini_boss_final' || enemyType === 'mini_boss_final') return 'mini_boss_final';
   return 'boss_final';
 }
@@ -504,6 +505,36 @@ export function getBossMapSpriteCanvas(enemyId: string, enemyType: string): HTML
       p.ellipse(20, 11, 5, 5, '#6b21a8');
       p.px(18, 11, '#ef4444');
       p.px(22, 11, '#ef4444');
+      break;
+    }
+
+    case 'boss_chaos': {
+      // Chaos Supremo - Rei de Cornelia Possuido: Manto real carmesim rasgado, armadura negra do vazio, coroa dourada corrompida
+      p.tri(11, 15, 3, 37, 20, 35, '#4c0519');
+      p.tri(29, 15, 37, 37, 20, 35, '#4c0519');
+      p.tri(13, 17, 6, 35, 20, 33, '#7f1d1d');
+      p.tri(27, 17, 34, 35, 20, 33, '#7f1d1d');
+      p.rect(13, 29, 5, 8, '#090d16');
+      p.rect(22, 29, 5, 8, '#090d16');
+      p.rect(11, 15, 18, 15, '#1e1b4b');
+      p.rect(13, 17, 14, 11, '#3b0764');
+      p.hline(12, 27, 24, '#facc15');
+      p.disc(20, 21, 3.5, '#dc2626');
+      p.px(20, 21, '#fef08a');
+      // Royal golden crown with dark Chaos void horns
+      p.tri(13, 9, 7, 1, 16, 7, '#a855f7');
+      p.tri(27, 9, 33, 1, 24, 7, '#a855f7');
+      p.rect(14, 6, 12, 3, '#facc15');
+      p.px(16, 5, '#fef08a');
+      p.px(20, 4, '#ef4444');
+      p.px(23, 5, '#fef08a');
+      p.ellipse(20, 12, 5.5, 4.5, '#312e81');
+      p.px(18, 12, '#ef4444');
+      p.px(22, 12, '#ef4444');
+      // Runic cursed scepter/blade
+      p.vline(34, 4, 34, '#e2e8f0');
+      p.disc(34, 5, 2.5, '#ef4444');
+      p.hline(31, 37, 26, '#facc15');
       break;
     }
 

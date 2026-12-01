@@ -964,17 +964,70 @@ export const buildCombatIntroDialogueLines = (
       return lines;
     }
 
-    // 7. Chaos Supremo
-    if (bossId === 'boss_final' || bossId === 'boss_chaos' || bossId === 'boss') {
+    // 6.5. Revanches Elementais no Templo do Caos
+    if (bossId === 'rematch_boss_terra') {
+      const s1 = pickSpeaker(safeParty, ['MAGO_NEGRO', 'GUERREIRO', 'MONGE', 'LADRAO', 'MAGO_BRANCO', 'MAGO_VERMELHO'], usedIds)!;
+      return [
+        makeBossSpeakerLine(
+          'Lich Supremo - Eco da Terra',
+          'Reencarnacao Telurica do Caos',
+          'A terra rachada jamais esquece seus mortos! O poder do Caos me ergueu mais forte do que antes para esmagar voces!',
+          'boss_terra'
+        ),
+        makeHeroLine(s1, 'De novo esse esqueleto de barro?! Se caiu uma vez com fogo e aco, vai cair ainda mais rapido agora!')
+      ];
+    }
+
+    if (bossId === 'rematch_boss_fogo') {
+      const s1 = pickSpeaker(safeParty, ['LADRAO', 'MAGO_NEGRO', 'MAGO_VERMELHO', 'GUERREIRO', 'MONGE', 'MAGO_BRANCO'], usedIds)!;
+      return [
+        makeBossSpeakerLine(
+          'Marilith Suprema - Eco do Fogo',
+          'Chama Ressurgida do Vazio',
+          'Minhas seis laminas renasceram nas brasas eternas de Chaos! Desta vez nao sobrara sequer poeira de voces!',
+          'boss_fogo'
+        ),
+        makeHeroLine(s1, 'Revanche em dobro das seis espadas! Preparem gelo e guardas altas para apagar essa fogueira de vez!')
+      ];
+    }
+
+    if (bossId === 'rematch_boss_agua') {
+      const s1 = pickSpeaker(safeParty, ['MAGO_NEGRO', 'GUERREIRO', 'LADRAO', 'MONGE', 'MAGO_BRANCO', 'MAGO_VERMELHO'], usedIds)!;
+      return [
+        makeBossSpeakerLine(
+          'Kraken Supremo - Eco da Agua',
+          'Mare Corrompida do Caos',
+          'As aguas abissais invadem o santuario final! Meus tentaculos esmagarao sua ousadia antes que alcancem Chaos!',
+          'boss_agua'
+        ),
+        makeHeroLine(s1, 'Um polvo gigante achando que uma revanche muda o resultado! Hora de fritar esses tentaculos com trovao!')
+      ];
+    }
+
+    if (bossId === 'rematch_boss_ar') {
+      const s1 = pickSpeaker(safeParty, ['GUERREIRO', 'MAGO_VERMELHO', 'LADRAO', 'MONGE', 'MAGO_NEGRO', 'MAGO_BRANCO'], usedIds)!;
+      return [
+        makeBossSpeakerLine(
+          'Tiamat Suprema - Eco do Ar',
+          'Tempestade Eterna do Caos',
+          'Os ventos do vazio dobram minha furia draconica! Jamais passarao pelas tres cabecas da tempestade!',
+          'boss_ar'
+        ),
+        makeHeroLine(s1, 'Quatro chefes ressuscitados em fila antes do chefe final... tipico de masmorra final! Avancar com tudo!')
+      ];
+    }
+
+    // 7A. Chaos - Primeira Forma
+    if (bossId === 'boss_final' || bossId === 'boss') {
       const s1 = pickSpeaker(safeParty, ['GUERREIRO', 'MONGE', 'MAGO_VERMELHO', 'LADRAO', 'MAGO_NEGRO', 'MAGO_BRANCO'], usedIds)!;
       usedIds.add(s1.id);
       const s2 = pickSpeaker(safeParty, ['MAGO_BRANCO', 'MAGO_NEGRO', 'MAGO_VERMELHO', 'LADRAO', 'MONGE', 'GUERREIRO'], usedIds);
 
       const lines: CombatIntroLine[] = [
         makeBossSpeakerLine(
-          'Chaos Supremo',
+          'Chaos - O Deus da Destruicao',
           'Lorde do Ciclo Temporal',
-          'Eu sou o principio e o fim de todas as eras! O ciclo do caos e infinito e sua jornada termina no vazio eterno!',
+          'Voces atravessaram os ecos dos quatro santuarios apenas para testemunhar o fim de tudo! Sua jornada termina agora no Trono Primordial!',
           'boss_final'
         ),
         makeHeroLine(
@@ -998,9 +1051,53 @@ export const buildCombatIntroDialogueLines = (
               GUERREIRO: 'Nao guardem nada para depois! Ataquem com toda a forca pela paz de Eldoria!',
               MONGE: 'Energia no limite maximo! Vamos derrubar Chaos de uma vez por todas!',
               LADRAO: 'Usem todos os elixires e tecnicas! Vamos encerrar essa lenda agora!',
-              MAGO_BRANCO: 'Que todas as nossas bencaos e itens sagrados sustentem o grupo ate a vitoria!',
+              MAGO_BRANCO: 'Que todas as nossas bencaos sustentem o grupo ate a vitoria!',
               MAGO_NEGRO: 'Lancem tudo que temos de magia suprema! Hoje nos salvamos Eldoria!',
               MAGO_VERMELHO: 'Sem economia de recursos agora! Vamos escrever o fim do ciclo de Chaos!'
+            })
+          )
+        );
+      }
+      return lines;
+    }
+
+    // 7B. Chaos Supremo - Rei de Cornelia Possuido (Fase Final)
+    if (bossId === 'boss_chaos') {
+      const s1 = pickSpeaker(safeParty, ['GUERREIRO', 'MAGO_BRANCO', 'MONGE', 'LADRAO', 'MAGO_NEGRO', 'MAGO_VERMELHO'], usedIds)!;
+      usedIds.add(s1.id);
+      const s2 = pickSpeaker(safeParty, ['MAGO_NEGRO', 'MAGO_VERMELHO', 'LADRAO', 'MONGE', 'MAGO_BRANCO', 'GUERREIRO'], usedIds);
+
+      const lines: CombatIntroLine[] = [
+        makeBossSpeakerLine(
+          'Chaos Supremo - Rei Possuido',
+          'Soberano Corrompido pelo Caos',
+          'Miseraveis tolos! O corpo do Rei de Cornelia e meu novo receptaculo! Gaia ja virou poeira e agora toda a realidade vai queimar!',
+          'boss_chaos'
+        ),
+        makeHeroLine(
+          s1,
+          pickClassLine(s1, {
+            GUERREIRO: 'Majestade?! Aguente firme! Vamos arrancar esse parasita do caos do seu corpo sem hesitar!',
+            MONGE: 'Usar um rei como escudo e pura covardia! Meus punhos vao purificar essa posse sombria!',
+            LADRAO: 'Eu sabia que estava facil demais! E claro que o chefe final tinha uma segunda forma possuindo o rei!',
+            MAGO_BRANCO: 'Que horror! Precisamos libertar a alma do Rei de Cornelia antes que Chaos destrua o que restou de Eldoria!',
+            MAGO_NEGRO: 'Possuiu o proprio rei no ultimo segundo... Que reviravolta desesperada! Hora de encerrar isso de verdade!',
+            MAGO_VERMELHO: 'Pela memoria de Gaia e pela honra de Cornelia, vamos expulsar Chaos de uma vez por todas!'
+          })
+        )
+      ];
+
+      if (s2 && s2.id !== s1.id) {
+        lines.push(
+          makeHeroLine(
+            s2,
+            pickClassLine(s2, {
+              GUERREIRO: 'Lamina em punho, coracao firme! Esta e a ultima batalha por todo o reino!',
+              MONGE: 'Tudo que aprendemos nos levou a este golpe final! Vamos salvar o Rei!',
+              LADRAO: 'Sem recuar agora! Se sobrevivermos a essa, vamos exigir aumento real do Rei depois!',
+              MAGO_BRANCO: 'Luz sagrada no maximo! Vamos proteger o grupo e exorcizar essa escuridao!',
+              MAGO_NEGRO: 'Liberem todo poder arcano restante! O destino de Eldoria termina neste turno!',
+              MAGO_VERMELHO: 'Aco, magia e coragem absoluta! Pelo fim definitivo de Chaos!'
             })
           )
         );
